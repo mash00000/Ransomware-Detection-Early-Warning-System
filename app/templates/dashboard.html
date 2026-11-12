@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard — Ransomware Detection & Early Warning System{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div class="header-titles">
+        <h1>Live Security Operations Center</h1>
+        <p class="subtitle">Real-time local filesystem telemetry and behavioral anomaly detection</p>
+    </div>
+    <div class="header-actions">
+        <span id="last-updated" class="text-muted">Updated: Just now</span>
+    </div>
+</div>
+
+<div id="alert-banner" class="alert-banner hidden"></div>
+
+<!-- Top Control & Status Row -->
+<div class="grid grid-cols-3 gap-6 mb-6">
+    <!-- Monitoring Control Card -->
+    <div class="card col-span-2">
+        <div class="card-header">
+            <h3><span class="icon">⚙️</span> Monitoring Control</h3>
+            <span id="session-badge" class="badge badge-secondary">No Active Session</span>
+        </div>
+        <div class="card-body">
+            <form id="monitoring-form" class="form-row">
+                <div class="form-group flex-1">
+                    <label for="folder-path">Target Folder Path</label>
+                    <input type="text" id="folder-path" class="form-control" placeholder="/Users/mashrafe/Desktop/try/demo_monitor" autocomplete="off" required>
+                    <small class="form-hint">Path must be within configured monitoring root (~/Desktop/try).</small>
+                </div>
+                <div class="form-actions">
+                    <button type="submit" id="btn-start" class="btn btn-primary">Start Monitoring</button>
+                    <button type="button" id="btn-stop" class="btn btn-danger" disabled>Stop Monitoring</button>
+                </div>
+            </form>
+            <div id="active-folder-display" class="active-folder-info hidden mt-4">
+                <span class="label">Currently Observing:</span>
+                <code id="current-folder" class="folder-path">None</code>
+            </div>
+        </div>
+    </div>
+
+    <!-- Live Risk Gauge Card -->
+    <div class="card">
+        <div class="card-header">
+            <h3><span class="icon">📈</span> Live Threat Level</h3>
+            <span id="score-decay-hint" class="badge badge-outline">10s Sliding Window</span>
+        </div>
+        <div class="card-body flex-center flex-column">
+            <div class="risk-meter">
+                <div id="risk-score-value" class="risk-score">0</div>
+                <div class="risk-max">/ 100</div>
+            </div>
+            <div class="mt-3">
+                <span id="risk-level-badge" class="badge badge-normal badge-lg">Normal</span>
+            </div>
+            <div class="risk-bar-container mt-4">
+                <div id="risk-progress-bar" class="risk-progress-bar bg-normal" style="width: 0%;"></div>
+            </div>
+            <p class="text-muted small mt-2 text-center">Score decays automatically to Normal after inactivity.</p>
+        </div>
+    </div>
+</div>
+
+<!-- Telemetry Summary Cards -->
+<div class="grid grid-cols-4 gap-6 mb-6">
+    <div class="card stat-card">
+        <div class="stat-icon icon-events">⚡</div>
+        <div class="stat-data">
+            <span class="stat-label">Session Events</span>
+            <span id="stat-total-events" class="stat-value">0</span>
+        </div>
+    </div>
+    <div class="card stat-card">
+        <div class="stat-icon icon-alerts">🚨</div>
+        <div class="stat-data">
+            <span class="stat-label">Session Alerts</span>
+            <span id="stat-total-alerts" class="stat-value">0</span>
+        </div>
+    </div>
+    <div class="card stat-card">
+        <div class="stat-icon icon-modified">✏️</div>
+        <div class="stat-data">
+            <span class="stat-label">Modifications</span>
+            <span id="stat-modified-events" class="stat-value">0</span>
+        </div>
+    </div>
+    <div class="card stat-card">
+        <div class="stat-icon icon-deleted">🗑️</div>
+        <div class="stat-data">
+            <span class="stat-label">Deletions / Moves</span>
+            <span id="stat-deleted-moved" class="stat-value">0</span>
+        </div>
+    </div>
+</div>
+
+<!-- Activity Breakdown & Live Feeds -->
+<div class="grid grid-cols-3 gap-6">
+    <!-- Recent Events Stream (2 cols) -->
+    <div class="card col-span-2">
+        <div class="card-header flex-between">
+            <h3><span class="icon">📋</span> Recent File Activity Stream</h3>
+            <a href="/events" class="btn btn-sm btn-outline">View All Events →</a>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table" id="recent-events-table">
+                    <thead>
+                        <tr>
+                            <th style="width: 15%;">Time (UTC)</th>
+                            <th style="width: 12%;">Kind</th>
+                            <th style="width: 45%;">Target Path</th>
+                            <th style="width: 13%;">Score</th>
+                            <th style="width: 15%;">Level</th>
+                        </tr>
+                    </thead>
+                    <tbody id="recent-events-body">
+                        <tr class="empty-row">
+                            <td colspan="5" class="text-center text-muted">No filesystem events recorded yet. Start monitoring a folder to begin observation.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Alerts Stream (1 col) -->
+    <div class="card">
+        <div class="card-header flex-between">
+            <h3><span class="icon">⚠️</span> Security Alerts</h3>
+            <a href="/alerts" class="btn btn-sm btn-outline">All Alerts →</a>
+        </div>
+        <div class="card-body p-0">
+            <div id="recent-alerts-list" class="alerts-feed">
+                <div class="empty-state p-4 text-center text-muted">
+                    <p>No alerts triggered. System operating normally.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

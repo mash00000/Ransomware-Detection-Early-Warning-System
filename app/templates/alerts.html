@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+
+{% block title %}Security Alerts — Ransomware Detection & Early Warning System{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div class="header-titles">
+        <h1>Early Warning Security Alerts</h1>
+        <p class="subtitle">Threshold-triggered anomaly warnings indicating ransomware-like behavioral surges</p>
+    </div>
+    <div class="header-actions">
+        <span id="alerts-count-badge" class="badge badge-secondary">Total Alerts: 0</span>
+    </div>
+</div>
+
+<!-- Filters Bar -->
+<div class="card mb-6">
+    <div class="card-body">
+        <form id="alerts-filter-form" class="filter-grid">
+            <div class="form-group">
+                <label for="filter-alert-session">Session ID</label>
+                <input type="number" id="filter-alert-session" class="form-control" placeholder="All Sessions">
+            </div>
+            <div class="form-group">
+                <label for="filter-alert-level">Alert Level</label>
+                <select id="filter-alert-level" class="form-control">
+                    <option value="">All Alert Levels</option>
+                    <option value="Suspicious">Suspicious</option>
+                    <option value="High Risk">High Risk</option>
+                </select>
+            </div>
+            <div class="form-actions-inline">
+                <button type="submit" class="btn btn-primary">Filter</button>
+                <button type="button" id="btn-reset-alert-filters" class="btn btn-outline">Reset</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Alerts Table -->
+<div class="card">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table" id="full-alerts-table">
+                <thead>
+                    <tr>
+                        <th style="width: 8%;">ID</th>
+                        <th style="width: 16%;">Timestamp (UTC)</th>
+                        <th style="width: 10%;">Session</th>
+                        <th style="width: 10%;">Score</th>
+                        <th style="width: 12%;">Level</th>
+                        <th style="width: 44%;">Detection Reason / Observed Telemetry</th>
+                    </tr>
+                </thead>
+                <tbody id="alerts-table-body">
+                    <tr class="loading-row">
+                        <td colspan="6" class="text-center text-muted">Loading alerts...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <div class="card-footer flex-between">
+        <div class="pagination-info">
+            <span id="alert-page-indicator">Page 1 of 1</span>
+        </div>
+        <div class="pagination-controls">
+            <button id="btn-prev-alert-page" class="btn btn-sm btn-outline" disabled>← Previous</button>
+            <button id="btn-next-alert-page" class="btn btn-sm btn-outline" disabled>Next →</button>
+        </div>
+    </div>
+</div>
+{% endblock %}

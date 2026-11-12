@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+
+{% block title %}Events Log — Ransomware Detection & Early Warning System{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div class="header-titles">
+        <h1>Filesystem Events Log</h1>
+        <p class="subtitle">Complete audit trail of all monitored file operations and calculated risk scores</p>
+    </div>
+    <div class="header-actions">
+        <span id="events-count-badge" class="badge badge-secondary">Total Events: 0</span>
+    </div>
+</div>
+
+<!-- Filters Bar -->
+<div class="card mb-6">
+    <div class="card-body">
+        <form id="events-filter-form" class="filter-grid">
+            <div class="form-group">
+                <label for="filter-session">Session ID</label>
+                <input type="number" id="filter-session" class="form-control" placeholder="All Sessions">
+            </div>
+            <div class="form-group">
+                <label for="filter-kind">Event Kind</label>
+                <select id="filter-kind" class="form-control">
+                    <option value="">All Kinds</option>
+                    <option value="created">Created</option>
+                    <option value="modified">Modified</option>
+                    <option value="deleted">Deleted</option>
+                    <option value="moved">Moved / Renamed</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="filter-level">Risk Level</label>
+                <select id="filter-level" class="form-control">
+                    <option value="">All Levels</option>
+                    <option value="Normal">Normal</option>
+                    <option value="Suspicious">Suspicious</option>
+                    <option value="High Risk">High Risk</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="filter-path">Path Search</label>
+                <input type="text" id="filter-path" class="form-control" placeholder="Search filename or path...">
+            </div>
+            <div class="form-actions-inline">
+                <button type="submit" class="btn btn-primary">Filter</button>
+                <button type="button" id="btn-reset-filters" class="btn btn-outline">Reset</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Events Table -->
+<div class="card">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table" id="full-events-table">
+                <thead>
+                    <tr>
+                        <th style="width: 8%;">ID</th>
+                        <th style="width: 14%;">Timestamp (UTC)</th>
+                        <th style="width: 10%;">Kind</th>
+                        <th style="width: 32%;">Path</th>
+                        <th style="width: 18%;">Destination</th>
+                        <th style="width: 8%;">Session</th>
+                        <th style="width: 8%;">Score</th>
+                        <th style="width: 10%;">Level</th>
+                    </tr>
+                </thead>
+                <tbody id="events-table-body">
+                    <tr class="loading-row">
+                        <td colspan="8" class="text-center text-muted">Loading events...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <div class="card-footer flex-between">
+        <div class="pagination-info">
+            <span id="page-indicator">Page 1 of 1</span>
+        </div>
+        <div class="pagination-controls">
+            <button id="btn-prev-page" class="btn btn-sm btn-outline" disabled>← Previous</button>
+            <button id="btn-next-page" class="btn btn-sm btn-outline" disabled>Next →</button>
+        </div>
+    </div>
+</div>
+{% endblock %}

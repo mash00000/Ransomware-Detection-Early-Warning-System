@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+
+{% block title %}Monitoring Sessions — Ransomware Detection & Early Warning System{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div class="header-titles">
+        <h1>Historical Monitoring Sessions</h1>
+        <p class="subtitle">Complete history of observed folder targets and aggregated session metrics</p>
+    </div>
+    <div class="header-actions">
+        <span id="sessions-count-badge" class="badge badge-secondary">Total Sessions: 0</span>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table" id="sessions-table">
+                <thead>
+                    <tr>
+                        <th style="width: 10%;">Session ID</th>
+                        <th style="width: 12%;">Status</th>
+                        <th style="width: 44%;">Observed Folder Target</th>
+                        <th style="width: 12%;">Events Recorded</th>
+                        <th style="width: 12%;">Alerts Generated</th>
+                        <th style="width: 10%;">Peak Score</th>
+                    </tr>
+                </thead>
+                <tbody id="sessions-table-body">
+                    <tr class="loading-row">
+                        <td colspan="6" class="text-center text-muted">Loading sessions...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <div class="card-footer flex-between">
+        <div class="pagination-info">
+            <span id="session-page-indicator">Page 1 of 1</span>
+        </div>
+        <div class="pagination-controls">
+            <button id="btn-prev-session-page" class="btn btn-sm btn-outline" disabled>← Previous</button>
+            <button id="btn-next-session-page" class="btn btn-sm btn-outline" disabled>Next →</button>
+        </div>
+    </div>
+</div>
+{% endblock %}

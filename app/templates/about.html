@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+
+{% block title %}About — Ransomware Detection & Early Warning System{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div class="header-titles">
+        <h1>Project & Architectural Overview</h1>
+        <p class="subtitle">SE331 Software Engineering University Project · Fall 2026</p>
+    </div>
+</div>
+
+<div class="grid grid-cols-3 gap-6 mb-6">
+    <!-- Student & Course Details -->
+    <div class="card col-span-1">
+        <div class="card-header">
+            <h3><span class="icon">🎓</span> Academic Profile</h3>
+        </div>
+        <div class="card-body">
+            <ul class="meta-list">
+                <li><strong>Course:</strong> SE331 (Software Engineering)</li>
+                <li><strong>Lab Section:</strong> B1</li>
+                <li><strong>Group:</strong> 06</li>
+                <li><strong>Semester:</strong> Fall 2026</li>
+            </ul>
+            <div class="divider"></div>
+            <h4>Project Contributors</h4>
+            <div class="student-card mt-3">
+                <div class="student-avatar">MK</div>
+                <div>
+                    <div class="student-name">Md Mashrafe Mortoza Kaushik</div>
+                    <div class="student-id">ID: 232-35-388</div>
+                </div>
+            </div>
+            <div class="student-card mt-3">
+                <div class="student-avatar">AH</div>
+                <div>
+                    <div class="student-name">MD. Abir Hossain</div>
+                    <div class="student-id">ID: 232-35-688</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Technology Stack -->
+    <div class="card col-span-2">
+        <div class="card-header">
+            <h3><span class="icon">🛠️</span> System Stack & Architecture</h3>
+        </div>
+        <div class="card-body">
+            <div class="grid grid-cols-2 gap-4">
+                <div class="stack-box">
+                    <h4>Backend Core</h4>
+                    <p><strong>Python 3.13 / Flask 3.0:</strong> Lightweight, robust application server following factory and blueprint design patterns.</p>
+                </div>
+                <div class="stack-box">
+                    <h4>Persistence & Integrity</h4>
+                    <p><strong>Flask-SQLAlchemy & SQLite:</strong> Relational storage enforcing strict foreign keys (PRAGMA foreign_keys=ON) and schema check constraints.</p>
+                </div>
+                <div class="stack-box">
+                    <h4>Filesystem Telemetry</h4>
+                    <p><strong>Watchdog Observer:</strong> Native OS-level file monitoring stream decoupled from persistence via an asynchronous queue.</p>
+                </div>
+                <div class="stack-box">
+                    <h4>Frontend Architecture</h4>
+                    <p><strong>Vanilla JavaScript & Modern CSS:</strong> Zero third-party JS/CSS dependencies, 2-second non-overlapping polling, and strict DOM safety.</p>
+                </div>
+            </div>
+
+            <div class="callout callout-info mt-4">
+                <strong>Target Platform:</strong> Designed and validated for macOS on Apple Silicon (M1/M2/M3) using Python virtual environment isolation.
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Detection Engine & Rules -->
+<div class="card mb-6">
+    <div class="card-header">
+        <h3><span class="icon">🧠</span> Explainable Rule-Based Detection Engine</h3>
+    </div>
+    <div class="card-body">
+        <p>The system evaluates filesystem events inside a configurable <strong>10-second sliding window</strong> using a monotonic clock. It tallies distinctive behavioral anomalies characteristic of ransomware activity:</p>
+        
+        <div class="table-responsive mt-3">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Anomaly Indicator</th>
+                        <th>Condition Threshold</th>
+                        <th>Score Points</th>
+                        <th>Behavioral Justification</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><code>Rapid Modifications</code></td>
+                        <td>&ge; 20 unique modified paths</td>
+                        <td>+25</td>
+                        <td>In-place payload overwrites or batch file modifications.</td>
+                    </tr>
+                    <tr>
+                        <td><code>Mass Deletions</code></td>
+                        <td>&ge; 10 unique deleted paths</td>
+                        <td>+30</td>
+                        <td>Original plaintext file shredding after encryption.</td>
+                    </tr>
+                    <tr>
+                        <td><code>Mass Renames</code></td>
+                        <td>&ge; 10 unique moved source paths</td>
+                        <td>+20</td>
+                        <td>Systematic renaming of user data into obfuscated handles.</td>
+                    </tr>
+                    <tr>
+                        <td><code>Suspicious Extensions</code></td>
+                        <td>&ge; 5 distinct renames to known ransomware extensions (.locked, .encrypted, etc.)</td>
+                        <td>+30</td>
+                        <td>Signature extension append typical of locker malware.</td>
+                    </tr>
+                    <tr>
+                        <td><code>Operation Velocity Burst</code></td>
+                        <td>&ge; 40 total qualifying file operations</td>
+                        <td>+15</td>
+                        <td>High-frequency burst exceeding normal human interaction speed.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="grid grid-cols-3 gap-4 mt-4">
+            <div class="level-box level-box-normal">
+                <span class="badge badge-normal">0 – 29: Normal</span>
+                <p class="small text-muted mt-2">Routine human interaction and benign background processes. No alerts generated.</p>
+            </div>
+            <div class="level-box level-box-suspicious">
+                <span class="badge badge-suspicious">30 – 59: Suspicious</span>
+                <p class="small text-muted mt-2">Unusual activity surge. Triggers first-stage security alert and notification.</p>
+            </div>
+            <div class="level-box level-box-danger">
+                <span class="badge badge-danger">60 – 100: High Risk</span>
+                <p class="small text-muted mt-2">Critical surge matching multi-vector ransomware behavior. Immediate high-priority alert.</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Limitations & Ethical Boundaries -->
+<div class="card">
+    <div class="card-header">
+        <h3><span class="icon">⚠️</span> Prototype Scope & Honest Limitations</h3>
+    </div>
+    <div class="card-body">
+        <div class="grid grid-cols-2 gap-4">
+            <div>
+                <h4>Academic & Safety Boundaries</h4>
+                <ul class="feature-bullets">
+                    <li><strong>Non-Destructive Observation:</strong> The prototype never executes real ransomware, never encrypts files, and never damages user data.</li>
+                    <li><strong>Observation Only:</strong> The system does not kill processes, modify file permissions, or alter system configurations.</li>
+                    <li><strong>Local Scope:</strong> Directly observes directories on the host computer running the Python daemon.</li>
+                </ul>
+            </div>
+            <div>
+                <h4>Technical Limitations</h4>
+                <ul class="feature-bullets">
+                    <li><strong>Potential False Positives:</strong> Legitimate bulk tasks (e.g., <code>git checkout</code>, npm builds, compiler caches) can match burst velocity rules.</li>
+                    <li><strong>Low-and-Slow Evasion:</strong> Advanced ransomware encrypting files over hours or days would evade rapid sliding-window thresholds.</li>
+                    <li><strong>Post-Inception Warning:</strong> Early warning occurs after anomalous file operations commence, rather than preventing pre-execution execution.</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

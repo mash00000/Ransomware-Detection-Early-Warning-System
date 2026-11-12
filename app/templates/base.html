@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>{% block title %}Ransomware Detection & Early Warning System{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    {% block extra_head %}{% endblock %}
+</head>
+<body>
+    <header class="header">
+        <nav class="navbar">
+            <div class="nav-brand">
+                <span class="shield-icon">🛡️</span>
+                <span class="brand-title">RD-EWS</span>
+                <span class="brand-subtitle">SE331 · Group 06</span>
+            </div>
+            <ul class="nav-links">
+                <li><a href="/" class="{{ 'active' if active_page == 'dashboard' else '' }}">Dashboard</a></li>
+                <li><a href="/events" class="{{ 'active' if active_page == 'events' else '' }}">Events</a></li>
+                <li><a href="/alerts" class="{{ 'active' if active_page == 'alerts' else '' }}">Alerts</a></li>
+                <li><a href="/sessions" class="{{ 'active' if active_page == 'sessions' else '' }}">Sessions</a></li>
+                <li><a href="/about" class="{{ 'active' if active_page == 'about' else '' }}">About</a></li>
+            </ul>
+            <div class="nav-status">
+                <span id="nav-status-text" class="status-label">Offline</span>
+                <div id="status-indicator" class="status-dot inactive" title="Monitoring Inactive"></div>
+            </div>
+        </nav>
+    </header>
+
+    <main class="container">
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="footer">
+        <div class="footer-content">
+            <p>Ransomware Detection & Early Warning System — SE331 Group 06 (Fall 2026)</p>
+            <p class="disclaimer">Educational Prototype · Observing local filesystem activity without file content encryption or automatic quarantine.</p>
+        </div>
+    </footer>
+
+    <script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+    {% block extra_scripts %}{% endblock %}
+</body>
+</html>
