@@ -200,4 +200,3 @@ python scripts/simulate_activity.py cleanup
 - **Benign Bulk Activity:** Legitimate high-volume operations (e.g. `git clone`, compiler builds) can trip rapid-rate thresholds, causing false positives.
 - **Low-Frequency Attack Evasion:** Sophisticated ransomware intentionally throttling encryption over days or weeks would evade short 10-second sliding windows.
 - **Observation vs. Cloud Hosting:** A cloud-hosted web server (e.g., AWS, Render) cannot monitor local MacBook disks without a native endpoint telemetry daemon. See [`docs/architecture.md`](docs/architecture.md) for production multi-tenant cloud architectures.
-- **Viva Preparation:** See [`docs/demo_guide.md`](docs/demo_guide.md) for step-by-step presentation scripts and **Bangla viva preparation answers**.
