@@ -46,7 +46,30 @@ def _get_live_score():
             return state.get_current_score()
     except Exception:
         pass
-    return {"score": 0, "level": "Normal"}
+    return {
+        "score": 0,
+        "level": "Normal",
+        "detection_detail": {
+            "dominant_window": "short",
+            "modified_count": 0,
+            "deleted_count": 0,
+            "renamed_count": 0,
+            "suspicious_ext_count": 0,
+            "total_accepted_ops": 0,
+            "triggered_rules": [],
+            "points_breakdown": [],
+            "reason": "No active monitoring.",
+            "window_seconds": 10,
+            "windows": {},
+            "coverage": {
+                "status": "stopped",
+                "elapsed_seconds": 0.0,
+                "text": "No active coverage"
+            },
+            "representative_paths": [],
+            "is_degraded": False,
+        }
+    }
 
 @api_bp.route("/status", methods=["GET"])
 def status():
@@ -58,6 +81,7 @@ def status():
         "monitoring": status_data,
         "live_score": live["score"],
         "live_level": live["level"],
+        "detection_detail": live.get("detection_detail", {}),
         "timestamp": datetime.now(timezone.utc).isoformat() + "Z",
     })
 
@@ -68,42 +92,29 @@ def start_monitoring():
     from app.services.monitoring import get_queue
     
     data = request.get_json(silent=True) or {}
-    folder = data.get("folder", "").strip()
+    folder_input = data.get("folder")
+    if folder_input is None:
+        folder_input = data.get("target")
+    folder_str = str(folder_input).strip() if folder_input is not None else ""
     
-    if not folder:
+    if not folder_str:
         return _error("folder is required", 400)
     
-    try:
-        folder_path = Path(folder).resolve()
-    except Exception as e:
-        return _error(f"Invalid path: {e}", 400)
-    
-    if not folder_path.exists():
-        return _error(f"Folder does not exist: {folder}", 400)
-    if not folder_path.is_dir():
-        return _error(f"Path is not a directory: {folder}", 400)
-    
-    # Check allowed monitoring root
-    allowed_root = current_app.config.get("ALLOWED_MONITORING_ROOT")
-    if allowed_root:
-        allowed_root = Path(allowed_root).resolve()
-        try:
-            folder_path.relative_to(allowed_root)
-        except ValueError:
-            return _error(
-                f"Folder must be within the allowed monitoring root: {allowed_root}. "
-                f"To monitor other folders, update ALLOWED_MONITORING_ROOT in config or .env",
-                403
-            )
+    # Validate and resolve candidate path with Feature A policy
+    valid, target_path, target_type, err_msg, code = mon_svc.validate_and_resolve_target(
+        folder_str, current_app.config
+    )
+    if not valid:
+        return _error(err_msg, code)
     
     # Check if already monitoring
     current_status = mon_svc.get_status()
     if current_status["is_active"]:
         return _error("Monitoring is already active. Stop the current session first.", 409)
     
-    # Create DB session
+    # Create DB session (ERD monitoring_session table: session_id, folder)
     try:
-        session = MonitoringSession(folder=str(folder_path))
+        session = MonitoringSession(folder=str(target_path))
         db.session.add(session)
         db.session.commit()
         session_id = session.session_id
@@ -111,12 +122,14 @@ def start_monitoring():
         db.session.rollback()
         return _error(f"Database error: {e}", 500)
     
-    # Exclude internal instance/db folder
+    # Exclude internal instance/db folder and application files
     instance_path = str(Path(current_app.instance_path).resolve())
-    excluded = [instance_path, str(folder_path / "instance")]
+    excluded = [instance_path]
+    if target_type == "folder":
+        excluded.append(str(target_path / "instance"))
     
     result = mon_svc.start_monitoring(
-        folder=str(folder_path),
+        folder=str(target_path),
         session_id_val=session_id,
         app_instance=current_app._get_current_object(),
         excluded_prefixes=excluded,
@@ -133,8 +146,11 @@ def start_monitoring():
     
     return jsonify({
         "session_id": session_id,
-        "folder": str(folder_path),
-        "message": "Monitoring started",
+        "folder": str(target_path),
+        "target_path": str(target_path),
+        "target_type": target_type,
+        "health_status": result.get("health_status", "Active"),
+        "message": f"Observation started for {target_type}",
     }), 201
 
 @api_bp.route("/monitoring/stop", methods=["POST"])
@@ -153,8 +169,9 @@ def stop_monitoring():
         return _error(result["error"], result.get("code", 500))
     
     return jsonify({
-        "message": "Monitoring stopped",
+        "message": "Observation stopped safely; telemetry preserved",
         "stopped_session_id": result.get("stopped_session_id"),
+        "health_status": "Stopped"
     }), 200
 
 @api_bp.route("/events", methods=["GET"])
@@ -291,9 +308,13 @@ def get_stats():
     
     status_data = get_status()
     active_sid = status_data.get("session_id")
+    live = _get_live_score()
     
     result = {
         "monitoring": status_data,
+        "live_score": live["score"],
+        "live_level": live["level"],
+        "detection_detail": live.get("detection_detail", {}),
     }
     
     if active_sid:
@@ -305,15 +326,11 @@ def get_stats():
         for kind in ("created", "modified", "deleted", "moved"):
             kind_counts[kind] = q.filter_by(kind=kind).count()
         
-        live = _get_live_score()
-        
         result.update({
             "session_id": active_sid,
             "event_count": event_count,
             "alert_count": alert_count,
             "kind_counts": kind_counts,
-            "live_score": live["score"],
-            "live_level": live["level"],
         })
     else:
         result.update({
@@ -321,8 +338,6 @@ def get_stats():
             "event_count": 0,
             "alert_count": 0,
             "kind_counts": {"created": 0, "modified": 0, "deleted": 0, "moved": 0},
-            "live_score": 0,
-            "live_level": "Normal",
         })
     
     return jsonify(result)

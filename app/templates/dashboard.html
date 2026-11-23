@@ -6,7 +6,7 @@
 <div class="page-header">
     <div class="header-titles">
         <h1>Live Security Operations Center</h1>
-        <p class="subtitle">Real-time local filesystem telemetry and behavioral anomaly detection</p>
+        <p class="subtitle">Real-time local macOS filesystem observation and behavioral anomaly detection</p>
     </div>
     <div class="header-actions">
         <span id="last-updated" class="text-muted">Updated: Just now</span>
@@ -19,25 +19,33 @@
 <div class="grid grid-cols-3 gap-6 mb-6">
     <!-- Monitoring Control Card -->
     <div class="card col-span-2">
-        <div class="card-header">
-            <h3><span class="icon">⚙️</span> Monitoring Control</h3>
-            <span id="session-badge" class="badge badge-secondary">No Active Session</span>
+        <div class="card-header flex-between">
+            <h3><span class="icon">⚙️</span> Target Selection & Monitoring Control</h3>
+            <div class="header-badges">
+                <span id="target-type-badge" class="badge badge-outline">Folder</span>
+                <span id="health-status-badge" class="badge badge-secondary">Stopped</span>
+                <span id="session-badge" class="badge badge-secondary">No Active Session</span>
+            </div>
         </div>
         <div class="card-body">
             <form id="monitoring-form" class="form-row">
                 <div class="form-group flex-1">
-                    <label for="folder-path">Target Folder Path</label>
-                    <input type="text" id="folder-path" class="form-control" placeholder="/Users/mashrafe/Desktop/try/demo_monitor" autocomplete="off" required>
-                    <small class="form-hint">Path must be within configured monitoring root (~/Desktop/try).</small>
+                    <label for="folder-path">Target Folder or Individual File Path</label>
+                    <input type="text" id="folder-path" class="form-control" placeholder="~/Desktop/try/demo_monitor or ~/Documents/test.txt" autocomplete="off" required>
+                    <small class="form-hint">Enter any explicitly selected folder or individual file on this Mac. Path normalization and "~" expansion supported.</small>
                 </div>
                 <div class="form-actions">
                     <button type="submit" id="btn-start" class="btn btn-primary">Start Monitoring</button>
-                    <button type="button" id="btn-stop" class="btn btn-danger" disabled>Stop Monitoring</button>
+                    <button type="button" id="btn-stop" class="btn btn-danger" title="Stops event observation; does not remediate or reverse file changes" disabled>Stop Monitoring</button>
                 </div>
             </form>
             <div id="active-folder-display" class="active-folder-info hidden mt-4">
                 <span class="label">Currently Observing:</span>
                 <code id="current-folder" class="folder-path">None</code>
+                <div class="mt-1">
+                    <span class="label-sm">Health Details:</span>
+                    <span id="health-message" class="text-muted small">Monitoring inactive</span>
+                </div>
             </div>
         </div>
     </div>
@@ -46,7 +54,7 @@
     <div class="card">
         <div class="card-header">
             <h3><span class="icon">📈</span> Live Threat Level</h3>
-            <span id="score-decay-hint" class="badge badge-outline">10s Sliding Window</span>
+            <span id="score-decay-hint" class="badge badge-outline">Multi-Window Analysis</span>
         </div>
         <div class="card-body flex-center flex-column">
             <div class="risk-meter">
@@ -59,7 +67,105 @@
             <div class="risk-bar-container mt-4">
                 <div id="risk-progress-bar" class="risk-progress-bar bg-normal" style="width: 0%;"></div>
             </div>
-            <p class="text-muted small mt-2 text-center">Score decays automatically to Normal after inactivity.</p>
+            <div id="coverage-container" class="mt-2 text-center">
+                <span id="coverage-badge" class="badge badge-outline small">Coverage: Initializing</span>
+            </div>
+            <p class="text-muted small mt-2 text-center">Score decays automatically to Normal after inactivity. Combined via max(short, medium, long).</p>
+        </div>
+    </div>
+</div>
+
+<!-- Multi-Window Sliding Detection Panel (Feature B) -->
+<div class="mb-6">
+    <div class="card">
+        <div class="card-header flex-between">
+            <h3 class="card-title"><span class="icon">🔍</span> Multi-Window Sliding Anomaly Telemetry</h3>
+            <div class="header-badges">
+                <span id="dominant-window-badge" class="badge badge-outline">Dominant: SHORT (10s)</span>
+            </div>
+        </div>
+        <div class="card-body">
+            <!-- 3-Window Overview Cards -->
+            <div class="grid grid-cols-3 gap-4 mb-4">
+                <div class="window-summary-card">
+                    <div class="window-card-header">
+                        <span class="window-title">⚡ Short Window (10s)</span>
+                        <span id="window-short-badge" class="badge badge-normal small">Normal</span>
+                    </div>
+                    <div class="window-card-body">
+                        <div class="window-score-display"><span id="window-short-score">0</span><small> / 100</small></div>
+                        <div class="window-ops-display"><span id="window-short-ops">0</span> accepted ops</div>
+                        <div class="window-desc text-muted small mt-1">Rapid burst encryption, mass deletions & instant renames</div>
+                    </div>
+                </div>
+                <div class="window-summary-card">
+                    <div class="window-card-header">
+                        <span class="window-title">⏱️ Medium Window (5m)</span>
+                        <span id="window-medium-badge" class="badge badge-normal small">Normal</span>
+                    </div>
+                    <div class="window-card-body">
+                        <div class="window-score-display"><span id="window-medium-score">0</span><small> / 100</small></div>
+                        <div class="window-ops-display"><span id="window-medium-ops">0</span> accepted ops</div>
+                        <div class="window-desc text-muted small mt-1">Sustained low-rate encryption & correlated multi-file spread</div>
+                    </div>
+                </div>
+                <div class="window-summary-card">
+                    <div class="window-card-header">
+                        <span class="window-title">🐢 Long Window (30m)</span>
+                        <span id="window-long-badge" class="badge badge-normal small">Normal</span>
+                    </div>
+                    <div class="window-card-body">
+                        <div class="window-score-display"><span id="window-long-score">0</span><small> / 100</small></div>
+                        <div class="window-ops-display"><span id="window-long-ops">0</span> accepted ops</div>
+                        <div class="window-desc text-muted small mt-1">Slow stealth encryption, slow file wipes & rename chains</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Active Dominant Counts Grid -->
+            <div class="detection-counts-grid">
+                <div class="detection-count-item">
+                    <span class="count-label">Modified Files</span>
+                    <span class="count-value" id="count-modified">0</span>
+                </div>
+                <div class="detection-count-item">
+                    <span class="count-label">Deleted Files</span>
+                    <span class="count-value" id="count-deleted">0</span>
+                </div>
+                <div class="detection-count-item">
+                    <span class="count-label">Renamed Origins</span>
+                    <span class="count-value" id="count-renamed">0</span>
+                </div>
+                <div class="detection-count-item">
+                    <span class="count-label">Suspicious Ext.</span>
+                    <span class="count-value" id="count-suspicious-ext">0</span>
+                </div>
+                <div class="detection-count-item">
+                    <span class="count-label">Accepted Ops</span>
+                    <span class="count-value" id="count-total-ops">0</span>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4 mt-4">
+                <div>
+                    <p class="label-sm">Triggered Behavioral Rules:</p>
+                    <ul id="triggered-rules-list" class="rules-list">None</ul>
+                </div>
+                <div>
+                    <p class="label-sm">Representative Affected Paths:</p>
+                    <ul id="rep-paths-list" class="paths-list text-muted font-mono small">None</ul>
+                </div>
+            </div>
+
+            <div class="mt-3">
+                <p class="label-sm">Diagnostic Explanation:</p>
+                <p id="detection-reason" class="detection-reason-text">No active monitoring.</p>
+            </div>
+
+            <div class="mt-3 pt-3 border-top text-muted small">
+                <span class="label-sm">Configured Exclusions (Anti-Feedback):</span>
+                <span id="exclusions-summary" class="font-mono">Loading exclusions...</span>
+            </div>
         </div>
     </div>
 </div>
@@ -118,7 +224,7 @@
                     </thead>
                     <tbody id="recent-events-body">
                         <tr class="empty-row">
-                            <td colspan="5" class="text-center text-muted">No filesystem events recorded yet. Start monitoring a folder to begin observation.</td>
+                            <td colspan="5" class="text-center text-muted">No filesystem events recorded yet. Start monitoring a folder or file to begin observation.</td>
                         </tr>
                     </tbody>
                 </table>

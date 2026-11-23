@@ -164,6 +164,35 @@
             }
         }
 
+        // Monitoring Health & Target Type Badges
+        const healthStatus = monitoring.health_status || (isActive ? "Active" : "Stopped");
+        const healthBadge = document.getElementById("health-status-badge");
+        if (healthBadge) {
+            healthBadge.textContent = healthStatus;
+            if (healthStatus === "Active") {
+                healthBadge.className = "badge badge-normal";
+            } else if (healthStatus === "Stopped") {
+                healthBadge.className = "badge badge-secondary";
+            } else if (healthStatus === "Permission Error") {
+                healthBadge.className = "badge badge-danger";
+            } else if (healthStatus === "Target Unavailable" || healthStatus === "Degraded") {
+                healthBadge.className = "badge badge-suspicious";
+            } else {
+                healthBadge.className = "badge badge-outline";
+            }
+        }
+
+        const targetTypeBadge = document.getElementById("target-type-badge");
+        if (targetTypeBadge) {
+            const tType = monitoring.target_type || "folder";
+            targetTypeBadge.textContent = tType === "file" ? "Individual File" : "Folder";
+        }
+
+        const healthMsgEl = document.getElementById("health-message");
+        if (healthMsgEl) {
+            healthMsgEl.textContent = monitoring.health_message || (isActive ? "Active observation" : "Monitoring inactive");
+        }
+
         if (folderDisplay && currentFolderCode) {
             if (isActive && folder) {
                 folderDisplay.classList.remove("hidden");
@@ -191,6 +220,136 @@
         if (progressBar) {
             progressBar.style.width = `${Math.min(liveScore, 100)}%`;
             progressBar.className = `risk-progress-bar ${liveLevel === "High Risk" ? "bg-danger" : liveLevel === "Suspicious" ? "bg-suspicious" : "bg-normal"}`;
+        }
+
+        // Detection Details Panel
+        const detectionDetail = data.detection_detail || {};
+        const reason = detectionDetail.reason || "";
+        const windowSec = detectionDetail.window_seconds || 10;
+        const triggeredRules = detectionDetail.triggered_rules || [];
+        const modCount = detectionDetail.modified_count || 0;
+        const delCount = detectionDetail.deleted_count || 0;
+        const renCount = detectionDetail.renamed_count || 0;
+        const extCount = detectionDetail.suspicious_ext_count || 0;
+        const totalOps = detectionDetail.total_accepted_ops || 0;
+
+        // Coverage Warm-up Indicator
+        const coverage = detectionDetail.coverage || {};
+        const coverageBadge = document.getElementById("coverage-badge");
+        if (coverageBadge) {
+            coverageBadge.textContent = coverage.text || "Coverage initializing";
+            if (coverage.status === "full") {
+                coverageBadge.className = "badge badge-normal small";
+            } else if (coverage.status === "warming_up") {
+                coverageBadge.className = "badge badge-suspicious small";
+            } else {
+                coverageBadge.className = "badge badge-outline small";
+            }
+        }
+
+        // Multi-Window Overview
+        const dominantWindow = detectionDetail.dominant_window || "short";
+        const dominantEl = document.getElementById("dominant-window-badge");
+        if (dominantEl) {
+            dominantEl.textContent = "Dominant: " + dominantWindow.toUpperCase();
+        }
+
+        const winObj = detectionDetail.windows || {};
+        const shortW = winObj.short || {};
+        const medW = winObj.medium || {};
+        const longW = winObj.long || {};
+
+        const sScoreEl = document.getElementById("window-short-score");
+        if (sScoreEl) sScoreEl.textContent = String(shortW.score !== undefined ? shortW.score : (dominantWindow === "short" ? liveScore : 0));
+        const sOpsEl = document.getElementById("window-short-ops");
+        if (sOpsEl) sOpsEl.textContent = String(shortW.total_accepted_ops || (dominantWindow === "short" ? totalOps : 0));
+        const sBadge = document.getElementById("window-short-badge");
+        if (sBadge) {
+            const lvl = shortW.level || (dominantWindow === "short" ? liveLevel : "Normal");
+            sBadge.textContent = lvl;
+            sBadge.className = `badge small ${lvl === "High Risk" ? "badge-danger" : lvl === "Suspicious" ? "badge-suspicious" : "badge-normal"}`;
+        }
+
+        const mScoreEl = document.getElementById("window-medium-score");
+        if (mScoreEl) mScoreEl.textContent = String(medW.score || 0);
+        const mOpsEl = document.getElementById("window-medium-ops");
+        if (mOpsEl) mOpsEl.textContent = String(medW.total_accepted_ops || 0);
+        const mBadge = document.getElementById("window-medium-badge");
+        if (mBadge) {
+            const lvl = medW.level || "Normal";
+            mBadge.textContent = lvl;
+            mBadge.className = `badge small ${lvl === "High Risk" ? "badge-danger" : lvl === "Suspicious" ? "badge-suspicious" : "badge-normal"}`;
+        }
+
+        const lScoreEl = document.getElementById("window-long-score");
+        if (lScoreEl) lScoreEl.textContent = String(longW.score || 0);
+        const lOpsEl = document.getElementById("window-long-ops");
+        if (lOpsEl) lOpsEl.textContent = String(longW.total_accepted_ops || 0);
+        const lBadge = document.getElementById("window-long-badge");
+        if (lBadge) {
+            const lvl = longW.level || "Normal";
+            lBadge.textContent = lvl;
+            lBadge.className = `badge small ${lvl === "High Risk" ? "badge-danger" : lvl === "Suspicious" ? "badge-suspicious" : "badge-normal"}`;
+        }
+
+        const reasonEl = document.getElementById("detection-reason");
+        if (reasonEl) reasonEl.textContent = reason;
+
+        const windowEl = document.getElementById("detection-window");
+        if (windowEl) windowEl.textContent = windowSec + "s";
+
+        const modCountEl = document.getElementById("count-modified");
+        if (modCountEl) modCountEl.textContent = String(modCount);
+
+        const delCountEl = document.getElementById("count-deleted");
+        if (delCountEl) delCountEl.textContent = String(delCount);
+
+        const renCountEl = document.getElementById("count-renamed");
+        if (renCountEl) renCountEl.textContent = String(renCount);
+
+        const extCountEl = document.getElementById("count-suspicious-ext");
+        if (extCountEl) extCountEl.textContent = String(extCount);
+
+        const totalOpsEl = document.getElementById("count-total-ops");
+        if (totalOpsEl) totalOpsEl.textContent = String(totalOps);
+
+        const rulesEl = document.getElementById("triggered-rules-list");
+        if (rulesEl) {
+            rulesEl.textContent = "";
+            if (triggeredRules.length === 0) {
+                rulesEl.textContent = "None";
+            } else {
+                triggeredRules.forEach(function(rule) {
+                    const li = document.createElement("li");
+                    li.textContent = rule;
+                    rulesEl.appendChild(li);
+                });
+            }
+        }
+
+        // Representative Paths
+        const repPaths = detectionDetail.representative_paths || [];
+        const repListEl = document.getElementById("rep-paths-list");
+        if (repListEl) {
+            repListEl.textContent = "";
+            if (repPaths.length === 0) {
+                repListEl.textContent = "None";
+            } else {
+                repPaths.forEach(function (p) {
+                    const li = document.createElement("li");
+                    li.textContent = p;
+                    repListEl.appendChild(li);
+                });
+            }
+        }
+
+        // Exclusions Summary
+        const exSummaryEl = document.getElementById("exclusions-summary");
+        if (exSummaryEl) {
+            const exclusions = monitoring.exclusions || {};
+            const names = (exclusions.names || []).join(", ");
+            const exts = (exclusions.extensions || []).join(", ");
+            exSummaryEl.textContent = `Ignored directories: [${names}] | Extensions: [${exts}]`;
         }
 
         // Stats Counters

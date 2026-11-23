@@ -737,3 +737,120 @@ body {
     color: var(--text-muted);
     margin-top: 0.25rem;
 }
+
+/* Detection Details Card */
+.detection-counts-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+    gap: 0.75rem;
+    margin-bottom: 0.5rem;
+}
+.detection-count-item {
+    background: var(--bg-secondary);
+    border-radius: 6px;
+    padding: 0.6rem;
+    text-align: center;
+}
+.count-label {
+    display: block;
+    font-size: 0.7rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 0.25rem;
+}
+.count-value {
+    display: block;
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    font-family: var(--font-mono);
+}
+.rules-list {
+    list-style: disc;
+    padding-left: 1.25rem;
+    margin: 0.25rem 0;
+    font-size: 0.85rem;
+    color: var(--color-suspicious);
+}
+.detection-reason-text {
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+    font-style: italic;
+    word-break: break-word;
+}
+.label-sm {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 0.25rem;
+}
+
+/* Multi-Window Cards & Badges */
+.header-badges {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+}
+
+.window-summary-card {
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    padding: 0.85rem;
+    transition: transform 0.15s, border-color 0.15s;
+}
+
+.window-summary-card:hover {
+    border-color: var(--color-primary);
+}
+
+.window-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.5rem;
+}
+
+.window-title {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.window-score-display {
+    font-size: 1.6rem;
+    font-weight: 700;
+    font-family: var(--font-mono);
+    color: var(--text-primary);
+}
+
+.window-score-display small {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    font-weight: 400;
+}
+
+.window-ops-display {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    margin-top: 0.2rem;
+}
+
+.paths-list {
+    list-style: none;
+    padding-left: 0;
+    margin: 0.25rem 0;
+}
+
+.paths-list li {
+    padding: 0.2rem 0;
+    word-break: break-all;
+    border-bottom: 1px dotted rgba(255, 255, 255, 0.05);
+}
+
+.border-top {
+    border-top: 1px solid var(--border-color);
+}
+
