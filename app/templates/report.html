@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+
+{% block title %}Security Report — Ransomware Detection & Early Warning System{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div class="header-titles">
+        <h1>📄 Generate Security Report</h1>
+        <p class="subtitle">Export observed suspicious-like filesystem events, alert history, configured thresholds, and recommendations as PDF or CSV.</p>
+    </div>
+</div>
+
+<div class="disclaimer-box">
+    ⚠️ <strong>Scope &amp; Disclaimer:</strong> This report summarizes observed suspicious behavior matching configured rules.
+    A rule match does <em>not</em> prove ransomware infection or malicious intent. No file contents or biometric data are included.
+</div>
+
+<!-- Report Controls -->
+<div class="card mb-6">
+    <div class="card-header"><h3>Select Date Range &amp; Export Format</h3></div>
+    <div class="card-body">
+        <form id="report-form" class="filter-grid">
+            <div class="form-group">
+                <label for="report-date-from">From Date</label>
+                <input type="date" id="report-date-from" class="form-control">
+            </div>
+            <div class="form-group">
+                <label for="report-date-to">To Date</label>
+                <input type="date" id="report-date-to" class="form-control">
+            </div>
+            <div class="form-actions-inline" style="align-items:flex-end;">
+                <button type="button" id="btn-load-summary" class="btn btn-primary">Preview Summary</button>
+                <button type="button" id="btn-download-pdf" class="btn btn-outline">⬇ Download PDF Report</button>
+                <button type="button" id="btn-download-csv" class="btn btn-outline">⬇ Download CSV Report</button>
+                <button type="button" id="btn-reset-report" class="btn btn-outline">Reset</button>
+            </div>
+        </form>
+        <div id="report-error-banner" class="alert-banner error hidden mt-4" role="alert"></div>
+    </div>
+</div>
+
+<!-- Summary Cards -->
+<div class="summary-cards-grid" id="report-summary-section" style="display:none;">
+    <div class="metric-card metric-normal">
+        <div class="metric-value" id="rpt-total-events">—</div>
+        <div class="metric-label">Total Events</div>
+    </div>
+    <div class="metric-card metric-suspicious">
+        <div class="metric-value" id="rpt-suspicious-events">—</div>
+        <div class="metric-label">Suspicious Events</div>
+    </div>
+    <div class="metric-card metric-high-risk">
+        <div class="metric-value" id="rpt-high-risk-events">—</div>
+        <div class="metric-label">High-Risk Events</div>
+    </div>
+    <div class="metric-card metric-normal">
+        <div class="metric-value" id="rpt-total-alerts">—</div>
+        <div class="metric-label">Total Alerts</div>
+    </div>
+    <div class="metric-card metric-suspicious">
+        <div class="metric-value" id="rpt-suspicious-alerts">—</div>
+        <div class="metric-label">Suspicious Alerts</div>
+    </div>
+    <div class="metric-card metric-high-risk">
+        <div class="metric-value" id="rpt-high-risk-alerts">—</div>
+        <div class="metric-label">High-Risk Alerts</div>
+    </div>
+    <div class="metric-card metric-normal">
+        <div class="metric-value" id="rpt-ack-alerts">—</div>
+        <div class="metric-label">Acknowledged Alerts</div>
+    </div>
+</div>
+
+<div id="report-period-label" class="text-muted" style="display:none; margin-top:8px; font-size:0.9em;"></div>
+
+<!-- Configured Thresholds Preview -->
+<div id="report-thresholds-card" class="card mt-6" style="display:none; margin-top:16px;">
+    <div class="card-header"><h3>Configured Detection Thresholds (Included in PDF/CSV)</h3></div>
+    <div class="card-body p-0">
+        <table class="table">
+            <thead><tr><th>Threshold / Rule Parameter</th><th>Configured Value</th></tr></thead>
+            <tbody id="report-thresholds-body"></tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Notification helper status -->
+<div class="card mt-6" style="margin-top:24px;">
+    <div class="card-header"><h3>Native macOS Helper Status</h3></div>
+    <div class="card-body">
+        <table class="table" id="helper-status-table">
+            <thead><tr><th>Component</th><th>Status</th><th>Details</th></tr></thead>
+            <tbody>
+                <tr><td>🔔 RDEWSHelper.app (Notifications)</td>
+                    <td id="status-notify">Checking…</td>
+                    <td id="detail-notify">Sends native macOS notifications when High Risk alerts occur.</td></tr>
+                <tr><td>🔐 RDEWSHelper.app (Touch ID / LAContext)</td>
+                    <td id="status-touchid">Checking…</td>
+                    <td id="detail-touchid">Prompts device-owner confirmation for bulk modification/deletion bursts.</td></tr>
+            </tbody>
+        </table>
+        <p class="text-muted" style="font-size:0.85em; margin-top:8px;">
+            Build Apple Silicon helper: <code>cd helpers &amp;&amp; ./build.sh</code> ·
+            Launch Menu Bar helper: <code>open helpers/RDEWSHelper.app</code>.
+            If notification permission is denied or helper is absent, dashboard warnings and manual acknowledgement remain available.
+        </p>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{{ url_for('static', filename='js/report_module3.js') }}"></script>
+{% endblock %}

@@ -74,6 +74,18 @@ class Alert(db.Model):
     level = db.Column(db.String(20), nullable=False)
     reason = db.Column(db.Text, nullable=False)
     session_id = db.Column(db.Integer, db.ForeignKey("monitoring_session.session_id"), nullable=False)
+
+    # Module 3: acknowledgement, notification tracking, idempotency & device info
+    acknowledged = db.Column(db.Boolean, nullable=False, default=False)
+    ack_status = db.Column(db.String(30), nullable=False, default="unacknowledged")
+    ack_timestamp = db.Column(db.Text, nullable=True)   # ISO-8601 UTC string
+    ack_method = db.Column(db.String(20), nullable=True)  # 'touch_id' | 'manual' | None
+    ack_detail = db.Column(db.Text, nullable=True)
+    notification_sent = db.Column(db.Boolean, nullable=False, default=False)
+    notification_status = db.Column(db.String(30), nullable=False, default="pending")
+    notification_error = db.Column(db.Text, nullable=True)
+    source_event_id = db.Column(db.Integer, nullable=True, unique=True)
+    device_info = db.Column(db.Text, nullable=True)
     
     session = db.relationship("MonitoringSession", back_populates="alerts")
     
@@ -85,4 +97,15 @@ class Alert(db.Model):
             "level": self.level,
             "reason": self.reason,
             "session_id": self.session_id,
+            # Module 3 fields
+            "acknowledged": bool(self.acknowledged),
+            "ack_status": self.ack_status or ("acknowledged" if self.acknowledged else "unacknowledged"),
+            "ack_timestamp": self.ack_timestamp,
+            "ack_method": self.ack_method,
+            "ack_detail": self.ack_detail,
+            "notification_sent": bool(self.notification_sent),
+            "notification_status": self.notification_status or ("sent" if self.notification_sent else "pending"),
+            "notification_error": self.notification_error,
+            "source_event_id": self.source_event_id,
+            "device_info": self.device_info,
         }

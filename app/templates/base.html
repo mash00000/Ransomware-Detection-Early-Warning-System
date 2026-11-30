@@ -16,15 +16,28 @@
                 <span class="brand-title">RD-EWS</span>
             </div>
             <ul class="nav-links">
+                {% if not auth_enabled or is_authenticated %}
                 <li><a href="/" class="{{ 'active' if active_page == 'dashboard' else '' }}">Dashboard</a></li>
                 <li><a href="/events" class="{{ 'active' if active_page == 'events' else '' }}">Events</a></li>
                 <li><a href="/alerts" class="{{ 'active' if active_page == 'alerts' else '' }}">Alerts</a></li>
                 <li><a href="/sessions" class="{{ 'active' if active_page == 'sessions' else '' }}">Sessions</a></li>
+                <li><a href="/report" class="{{ 'active' if active_page == 'report' else '' }}">📄 Report</a></li>
+                {% else %}
+                <li><a href="/login" class="{{ 'active' if active_page == 'login' else '' }}">Sign In</a></li>
+                {% endif %}
                 <li><a href="/about" class="{{ 'active' if active_page == 'about' else '' }}">About</a></li>
             </ul>
             <div class="nav-status">
+                {% if not auth_enabled or is_authenticated %}
                 <span id="nav-status-text" class="status-label">Offline</span>
                 <div id="status-indicator" class="status-dot inactive" title="Monitoring Inactive"></div>
+                {% endif %}
+                {% if auth_enabled and is_authenticated %}
+                <form method="POST" action="/logout" style="display:inline; margin-left: 12px;">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-sm btn-outline">Sign Out</button>
+                </form>
+                {% endif %}
             </div>
         </nav>
     </header>

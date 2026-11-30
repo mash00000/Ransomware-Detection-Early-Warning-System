@@ -6,14 +6,71 @@
 <div class="page-header">
     <div class="header-titles">
         <h1>Live Security Operations Center</h1>
-        <p class="subtitle">Real-time local macOS filesystem observation and behavioral anomaly detection</p>
+        <p class="subtitle">Real-time local macOS filesystem observation, behavioral anomaly detection, and early warnings</p>
     </div>
     <div class="header-actions">
+        <span id="m3-helper-badge" class="badge badge-secondary" title="macOS Helper & Notification Status">🔔 Helper: Checking</span>
         <span id="last-updated" class="text-muted">Updated: Just now</span>
     </div>
 </div>
 
 <div id="alert-banner" class="alert-banner hidden"></div>
+
+<!-- Module 3: Persistent Visible Threshold & Notification Permission Warning Banner -->
+<div id="m3-threshold-warning-banner" class="m3-warning-banner" style="display:none;" role="alert" aria-live="assertive">
+    <span class="m3-warning-icon">🚨</span>
+    <div style="flex:1;">
+        <div id="m3-threshold-warning-title" style="font-weight:700; font-size:1.05em;">Suspicious File Activity Detected</div>
+        <div id="m3-threshold-warning-desc" class="m3-warning-sub"></div>
+        <div id="m3-notif-denied-note" class="m3-warning-sub" style="display:none; color:#d29922; margin-top:4px;"></div>
+    </div>
+    <div style="display:flex; gap:8px; align-items:center;">
+        <a href="/alerts" class="btn btn-sm btn-outline">View Alert History</a>
+    </div>
+</div>
+
+<!-- Module 3: Dedicated macOS Notification Permission Denied Notice (even if live score is Normal) -->
+<div id="m3-notif-permission-banner" class="disclaimer-box" style="display:none;" role="status">
+    🔕 <strong>macOS Notification Permission Denied:</strong> Desktop notifications are blocked in
+    <em>System Settings → Notifications → RD-EWS Helper</em>. Warnings will continue to appear visibly here in the web dashboard.
+</div>
+
+<!-- Module 3: Bulk File Activity Warning & Touch ID Acknowledgement Prompt -->
+<div id="m3-bulk-warning-card" class="card mb-6 m3-bulk-card" style="display:none;">
+    <div class="card-header flex-between">
+        <h3><span class="icon">🔐</span> Bulk File Activity Threshold Met — Touch ID Confirmation</h3>
+        <span id="m3-bulk-risk-badge" class="badge badge-suspicious">Suspicious</span>
+    </div>
+    <div class="card-body">
+        <p id="m3-bulk-summary-text" style="margin-bottom: 10px;">
+            A burst of file modifications or deletions exceeded Module 2's configured threshold.
+        </p>
+        <div class="grid grid-cols-3 gap-4 mb-4">
+            <div class="detection-count-item">
+                <span class="count-label">Burst Event Count</span>
+                <span class="count-value" id="m3-bulk-count">0</span>
+            </div>
+            <div class="detection-count-item">
+                <span class="count-label">Time Window</span>
+                <span class="count-value" id="m3-bulk-window">10s</span>
+            </div>
+            <div class="detection-count-item">
+                <span class="count-label">Risk Level (Score)</span>
+                <span class="count-value" id="m3-bulk-level">Normal (0)</span>
+            </div>
+        </div>
+        <p class="text-muted small mb-4">
+            <strong>Notice:</strong> A standard file watcher reports changes <em>after</em> they happen.
+            This prompt asks you to verify whether you initiated this activity and does <strong>not</strong> claim to block unrelated applications.
+            macOS handles biometric matching locally; RD-EWS never accesses or stores fingerprint images.
+        </p>
+        <div class="form-actions-inline">
+            <button type="button" id="btn-dash-touchid" class="btn btn-primary">🔐 Authenticate with Touch ID</button>
+            <button type="button" id="btn-dash-manual-ack" class="btn btn-outline">✓ Acknowledge Manually</button>
+            <span id="m3-dash-touchid-result" class="text-muted small" style="margin-left: 10px;"></span>
+        </div>
+    </div>
+</div>
 
 <!-- Top Control & Status Row -->
 <div class="grid grid-cols-3 gap-6 mb-6">
@@ -40,7 +97,7 @@
                 </div>
             </form>
             <div id="active-folder-display" class="active-folder-info hidden mt-4">
-                <span class="label">Currently Observing:</span>
+                <span class="label">Currently Observing (safely displayed):</span>
                 <code id="current-folder" class="folder-path">None</code>
                 <div class="mt-1">
                     <span class="label-sm">Health Details:</span>
@@ -70,7 +127,7 @@
             <div id="coverage-container" class="mt-2 text-center">
                 <span id="coverage-badge" class="badge badge-outline small">Coverage: Initializing</span>
             </div>
-            <p class="text-muted small mt-2 text-center">Score decays automatically to Normal after inactivity. Combined via max(short, medium, long).</p>
+            <p class="text-muted small mt-2 text-center">Score decays automatically to Normal after inactivity. Findings indicate suspicious-like behavior, not confirmed infection.</p>
         </div>
     </div>
 </div>
@@ -95,7 +152,7 @@
                     <div class="window-card-body">
                         <div class="window-score-display"><span id="window-short-score">0</span><small> / 100</small></div>
                         <div class="window-ops-display"><span id="window-short-ops">0</span> accepted ops</div>
-                        <div class="window-desc text-muted small mt-1">Rapid burst encryption, mass deletions & instant renames</div>
+                        <div class="window-desc text-muted small mt-1">Rapid burst modifications, mass deletions & instant renames</div>
                     </div>
                 </div>
                 <div class="window-summary-card">
@@ -106,7 +163,7 @@
                     <div class="window-card-body">
                         <div class="window-score-display"><span id="window-medium-score">0</span><small> / 100</small></div>
                         <div class="window-ops-display"><span id="window-medium-ops">0</span> accepted ops</div>
-                        <div class="window-desc text-muted small mt-1">Sustained low-rate encryption & correlated multi-file spread</div>
+                        <div class="window-desc text-muted small mt-1">Sustained low-rate renames & correlated multi-file spread</div>
                     </div>
                 </div>
                 <div class="window-summary-card">
@@ -117,7 +174,7 @@
                     <div class="window-card-body">
                         <div class="window-score-display"><span id="window-long-score">0</span><small> / 100</small></div>
                         <div class="window-ops-display"><span id="window-long-ops">0</span> accepted ops</div>
-                        <div class="window-desc text-muted small mt-1">Slow stealth encryption, slow file wipes & rename chains</div>
+                        <div class="window-desc text-muted small mt-1">Slow stealth behavior, gradual deletions & rename chains</div>
                     </div>
                 </div>
             </div>
@@ -152,7 +209,7 @@
                     <ul id="triggered-rules-list" class="rules-list">None</ul>
                 </div>
                 <div>
-                    <p class="label-sm">Representative Affected Paths:</p>
+                    <p class="label-sm">Representative Affected Paths (Redacted):</p>
                     <ul id="rep-paths-list" class="paths-list text-muted font-mono small">None</ul>
                 </div>
             </div>
@@ -170,19 +227,81 @@
     </div>
 </div>
 
-<!-- Telemetry Summary Cards -->
+<!-- Module 3: Period Summary & Dashboard Filter Bar -->
+<div class="card mb-6">
+    <div class="card-header flex-between">
+        <h3><span class="icon">📊</span> Observed Activity Summary & Quick Filters</h3>
+        <a href="/report" class="btn btn-sm btn-primary">📄 Generate Security Report</a>
+    </div>
+    <div class="card-body">
+        <form id="dash-period-filter-form" class="filter-grid mb-4">
+            <div class="form-group">
+                <label for="dash-filter-date-from">From Date</label>
+                <input type="date" id="dash-filter-date-from" class="form-control">
+            </div>
+            <div class="form-group">
+                <label for="dash-filter-date-to">To Date</label>
+                <input type="date" id="dash-filter-date-to" class="form-control">
+            </div>
+            <div class="form-group">
+                <label for="dash-filter-kind">Event Type</label>
+                <select id="dash-filter-kind" class="form-control">
+                    <option value="">All Event Types</option>
+                    <option value="created">Created</option>
+                    <option value="modified">Modified</option>
+                    <option value="deleted">Deleted</option>
+                    <option value="moved">Renamed / Moved</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="dash-filter-level">Risk Level</label>
+                <select id="dash-filter-level" class="form-control">
+                    <option value="">All Risk Levels</option>
+                    <option value="Normal">Normal</option>
+                    <option value="Suspicious">Suspicious</option>
+                    <option value="High Risk">High Risk</option>
+                </select>
+            </div>
+            <div class="form-actions-inline">
+                <button type="submit" class="btn btn-primary">Apply Filter</button>
+                <button type="button" id="btn-dash-reset-filter" class="btn btn-outline">Reset</button>
+            </div>
+        </form>
+
+        <div class="grid grid-cols-4 gap-6">
+            <div class="metric-card metric-normal">
+                <div class="metric-value" id="m3-sum-total-events">0</div>
+                <div class="metric-label">Total Events (Period)</div>
+            </div>
+            <div class="metric-card metric-suspicious">
+                <div class="metric-value" id="m3-sum-suspicious-events">0</div>
+                <div class="metric-label">Suspicious Events</div>
+            </div>
+            <div class="metric-card metric-high-risk">
+                <div class="metric-value" id="m3-sum-high-risk-events">0</div>
+                <div class="metric-label">High-Risk Events</div>
+            </div>
+            <div class="metric-card metric-suspicious">
+                <div class="metric-value" id="m3-sum-total-alerts">0</div>
+                <div class="metric-label">Alerts (Period)</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Session Telemetry Summary Cards -->
 <div class="grid grid-cols-4 gap-6 mb-6">
     <div class="card stat-card">
         <div class="stat-icon icon-events">⚡</div>
         <div class="stat-data">
-            <span class="stat-label">Session Events</span>
+            <span class="stat-label">Active Session Events</span>
             <span id="stat-total-events" class="stat-value">0</span>
         </div>
     </div>
     <div class="card stat-card">
         <div class="stat-icon icon-alerts">🚨</div>
         <div class="stat-data">
-            <span class="stat-label">Session Alerts</span>
+            <span class="stat-label">Active Session Alerts</span>
             <span id="stat-total-alerts" class="stat-value">0</span>
         </div>
     </div>
@@ -215,16 +334,17 @@
                 <table class="table" id="recent-events-table">
                     <thead>
                         <tr>
-                            <th style="width: 15%;">Time (UTC)</th>
-                            <th style="width: 12%;">Kind</th>
-                            <th style="width: 45%;">Target Path</th>
-                            <th style="width: 13%;">Score</th>
-                            <th style="width: 15%;">Level</th>
+                            <th style="width: 13%;">Time (UTC)</th>
+                            <th style="width: 13%;">Event Type</th>
+                            <th style="width: 32%;">Path (Safely Redacted)</th>
+                            <th style="width: 8%;">Score</th>
+                            <th style="width: 12%;">Risk Level</th>
+                            <th style="width: 22%;">Detection Reason</th>
                         </tr>
                     </thead>
                     <tbody id="recent-events-body">
                         <tr class="empty-row">
-                            <td colspan="5" class="text-center text-muted">No filesystem events recorded yet. Start monitoring a folder or file to begin observation.</td>
+                            <td colspan="6" class="text-center text-muted">No filesystem events recorded yet. Start monitoring a folder or file to begin observation.</td>
                         </tr>
                     </tbody>
                 </table>
@@ -235,7 +355,7 @@
     <!-- Recent Alerts Stream (1 col) -->
     <div class="card">
         <div class="card-header flex-between">
-            <h3><span class="icon">⚠️</span> Security Alerts</h3>
+            <h3><span class="icon">⚠️</span> Recent Warnings &amp; Alerts</h3>
             <a href="/alerts" class="btn btn-sm btn-outline">All Alerts →</a>
         </div>
         <div class="card-body p-0">

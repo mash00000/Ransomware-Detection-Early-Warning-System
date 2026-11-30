@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+
+{% block title %}Sign In — Ransomware Detection & Early Warning System{% endblock %}
+
+{% block content %}
+<div class="login-container">
+    <div class="card login-card">
+        <div class="card-header">
+            <h3><span class="icon">🔐</span> RD-EWS Dashboard Sign In</h3>
+        </div>
+        <div class="card-body">
+            <p class="text-muted small mb-4">
+                Sign in to access local macOS monitoring telemetry, security alerts, and reports.
+                Check the terminal running <code>python run.py</code> for your generated first-run password (or set <code>RD_ADMIN_PASSWORD</code> in <code>.env</code>).
+            </p>
+
+            {% if error %}
+            <div class="alert-banner error mb-4" role="alert">{{ error }}</div>
+            {% endif %}
+
+            <form method="POST" action="/login{% if next_url %}?next={{ next_url | urlencode }}{% endif %}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="form-group mb-4">
+                    <label for="login-username">Username</label>
+                    <input type="text" id="login-username" name="username" class="form-control" value="admin" required autocomplete="username">
+                </div>
+                <div class="form-group mb-4">
+                    <label for="login-password">Password</label>
+                    <input type="password" id="login-password" name="password" class="form-control" required autocomplete="current-password" autofocus>
+                </div>
+                <button type="submit" class="btn btn-primary" style="width: 100%;">Sign In</button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

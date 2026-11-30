@@ -32,3 +32,8 @@ htmlcov/
 
 # macOS
 .DS_Store
+
+# Built Swift helper binaries/bundles (rebuild via helpers/build.sh)
+helpers/*.app/
+helpers/RDEWSNotify
+helpers/RDEWSTouchID

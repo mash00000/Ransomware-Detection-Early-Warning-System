@@ -99,6 +99,13 @@ class Config:
     PORT = int(os.environ.get("PORT", "5050"))
     DEBUG = os.environ.get("DEBUG", "false").lower() == "true"
 
+    # Module 3: Authentication, Path Redaction & Native macOS Helper Settings
+    AUTH_ENABLED = os.environ.get("RD_AUTH_ENABLED", "true").lower() == "true"
+    ADMIN_USERNAME = os.environ.get("RD_ADMIN_USERNAME", "admin")
+    REDACT_PATHS = os.environ.get("REDACT_PATHS", "true").lower() == "true"
+    SESSION_COOKIE_HTTPONLY = True
+    SESSION_COOKIE_SAMESITE = "Lax"
+
 class TestConfig(Config):
     TESTING = True
     SQLALCHEMY_DATABASE_URI = "sqlite:///:memory:"
@@ -107,6 +114,8 @@ class TestConfig(Config):
         "poolclass": StaticPool,
     }
     WTF_CSRF_ENABLED = False
+    AUTH_ENABLED = False
+    REDACT_PATHS = False
     
     # In tests by default, enforce allowed root /tmp for testing boundary rejections
     ALLOW_ANY_LOCAL_PATH = False

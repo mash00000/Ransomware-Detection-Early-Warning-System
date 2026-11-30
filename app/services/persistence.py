@@ -78,18 +78,65 @@ def stop_processor():
         _processor_thread.join(timeout=5)
     _processor_thread = None
 
+def create_alert_idempotent(
+    db_session,
+    session_id: int,
+    score: int,
+    level: str,
+    reason: str,
+    source_event_id: Optional[int] = None,
+    device_info: Optional[str] = None,
+):
+    """
+    Create an Alert idempotently for a given source_event_id.
+    If an alert already exists for source_event_id, returns (existing_alert, False).
+    Otherwise inserts a new Alert and returns (alert, True).
+    """
+    from app.models import Alert
+    from sqlalchemy.exc import IntegrityError
+
+    if source_event_id is not None:
+        existing = db_session.query(Alert).filter_by(source_event_id=source_event_id).first()
+        if existing is not None:
+            return existing, False
+
+    alert = Alert(
+        timestamp=datetime.now(timezone.utc),
+        score=score,
+        level=level,
+        reason=reason,
+        session_id=session_id,
+        source_event_id=source_event_id,
+        device_info=device_info,
+        notification_status="pending" if level == "High Risk" else "skipped_not_high_risk",
+    )
+    db_session.add(alert)
+    try:
+        db_session.commit()
+        return alert, True
+    except IntegrityError:
+        db_session.rollback()
+        if source_event_id is not None:
+            existing = db_session.query(Alert).filter_by(source_event_id=source_event_id).first()
+            if existing is not None:
+                return existing, False
+        raise
+
+
 def _process_loop(app: Flask, event_queue: queue.Queue, stop_event: threading.Event):
     from app import db
     from app.models import FileEvent, Alert
     from app.services.detection import DetectionState
     from app.services.monitoring import get_status, set_health
     from app.services import _set_detection_state
+    from app.services.auth import get_device_label
     
     config_dict = _make_config_dict(app)
     detection = DetectionState(config_dict)
     _set_detection_state(detection)
     current_session_id = None
     consecutive_db_errors = 0
+    device_label = get_device_label()
     
     try:
         with app.app_context():
@@ -113,6 +160,7 @@ def _process_loop(app: Flask, event_queue: queue.Queue, stop_event: threading.Ev
                 
                 score = result["score"]
                 level = result["level"]
+                saved_event_id = None
                 
                 # Persist event to DB
                 try:
@@ -127,6 +175,7 @@ def _process_loop(app: Flask, event_queue: queue.Queue, stop_event: threading.Ev
                     )
                     db.session.add(evt)
                     db.session.commit()
+                    saved_event_id = evt.id
                     consecutive_db_errors = 0
                 except Exception as e:
                     consecutive_db_errors += 1
@@ -135,20 +184,34 @@ def _process_loop(app: Flask, event_queue: queue.Queue, stop_event: threading.Ev
                     if consecutive_db_errors >= 3:
                         set_health("Degraded", f"Database persistence failure: {e}")
                 
-                # Persist alert if triggered
+                # Persist alert idempotently if triggered
                 alert_data = result.get("alert")
                 if alert_data:
                     try:
                         reason = detection.build_reason()
-                        alert = Alert(
-                            timestamp=datetime.now(timezone.utc),
+                        alert, created = create_alert_idempotent(
+                            db.session,
+                            session_id=current_session_id,
                             score=alert_data["score"],
                             level=alert_data["level"],
                             reason=reason,
-                            session_id=current_session_id,
+                            source_event_id=saved_event_id,
+                            device_info=device_label,
                         )
-                        db.session.add(alert)
-                        db.session.commit()
+                        # Module 3: dispatch native macOS notification ONLY for newly created High Risk alert
+                        if created and alert.level == "High Risk" and not alert.notification_sent:
+                            try:
+                                from app.services.notifications import dispatch_alert_notification
+                                n_res = dispatch_alert_notification(
+                                    alert.id, alert.level, alert.score, reason
+                                )
+                                alert.notification_sent = bool(n_res.get("sent", False))
+                                alert.notification_status = n_res.get("status", "pending")
+                                if not alert.notification_sent and n_res.get("reason"):
+                                    alert.notification_error = str(n_res.get("reason"))
+                                db.session.commit()
+                            except Exception as notify_err:
+                                logger.debug("Notification dispatch skipped: %s", notify_err)
                     except Exception as e:
                         logger.error(f"Error saving alert: {e}")
                         db.session.rollback()

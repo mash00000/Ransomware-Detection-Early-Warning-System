@@ -71,21 +71,53 @@
         return badge;
     }
 
+    // Readable event type label for non-expert users
+    function formatEventKind(kind) {
+        const labels = {
+            created: "Created",
+            modified: "Modified",
+            deleted: "Deleted",
+            moved: "Renamed / Moved"
+        };
+        return labels[kind] || kind || "-";
+    }
+
     // ----------------------------------------------------
     // DASHBOARD LIVE MONITORING & POLLING
     // ----------------------------------------------------
     let isPolling = false;
     let pollInterval = null;
+    let activeBulkAlertId = null;
+
+    function getDashboardFilterParams() {
+        const df = (document.getElementById("dash-filter-date-from")?.value || "").trim();
+        const dt = (document.getElementById("dash-filter-date-to")?.value || "").trim();
+        const kind = (document.getElementById("dash-filter-kind")?.value || "").trim();
+        const level = (document.getElementById("dash-filter-level")?.value || "").trim();
+
+        const evParams = new URLSearchParams({ per_page: "8" });
+        const stParams = new URLSearchParams();
+        if (df && dt && df > dt) {
+            showBanner("From Date cannot be after To Date.", "error");
+            return { evParams, stParams };
+        }
+        if (df) { evParams.append("date_from", df); stParams.append("date_from", df); }
+        if (dt) { evParams.append("date_to", dt); stParams.append("date_to", dt); }
+        if (kind) evParams.append("kind", kind);
+        if (level) evParams.append("level", level);
+        return { evParams, stParams };
+    }
 
     async function fetchDashboardData() {
         if (isPolling) return; // Prevent overlapping requests
         isPolling = true;
 
         try {
-            // Fetch stats and status concurrently
+            const { evParams, stParams } = getDashboardFilterParams();
+            const statsUrl = stParams.toString() ? `/api/stats?${stParams.toString()}` : "/api/stats";
             const [statsRes, eventsRes, alertsRes] = await Promise.all([
-                fetch("/api/stats"),
-                fetch("/api/events?per_page=8"),
+                fetch(statsUrl),
+                fetch(`/api/events?${evParams.toString()}`),
                 fetch("/api/alerts?per_page=5")
             ]);
 
@@ -367,6 +399,110 @@
             const sum = (kinds.deleted || 0) + (kinds.moved || 0);
             delMovedEl.textContent = String(sum);
         }
+
+        // Module 3: Period Summary Metrics
+        const pSum = data.period_summary || {};
+        const elTot = document.getElementById("m3-sum-total-events");
+        const elSus = document.getElementById("m3-sum-suspicious-events");
+        const elHigh = document.getElementById("m3-sum-high-risk-events");
+        const elAlt = document.getElementById("m3-sum-total-alerts");
+        if (elTot) elTot.textContent = String(pSum.total_events || 0);
+        if (elSus) elSus.textContent = String(pSum.suspicious_events || 0);
+        if (elHigh) elHigh.textContent = String(pSum.high_risk_events || 0);
+        if (elAlt) elAlt.textContent = String(pSum.alerts || 0);
+
+        // Module 3: Visible Threshold Banner, Helper Status & Bulk Touch ID Card
+        updateModule3Banners(data);
+    }
+
+    function updateModule3Banners(data) {
+        const m3 = data.m3_status || {};
+        const liveScore = data.live_score !== undefined ? data.live_score : 0;
+        const liveLevel = data.live_level || "Normal";
+        const detail = data.detection_detail || {};
+        const helper = m3.notification_helper || {};
+        const permDenied = Boolean(m3.notification_permission_denied);
+
+        // Header Helper Badge
+        const helperBadge = document.getElementById("m3-helper-badge");
+        if (helperBadge) {
+            if (permDenied) {
+                helperBadge.textContent = "🔕 Notifications: Denied";
+                helperBadge.className = "badge badge-suspicious";
+            } else if (helper.helper_running && helper.permission_status === "authorized") {
+                helperBadge.textContent = "🔔 Mac Helper: Active";
+                helperBadge.className = "badge badge-normal";
+            } else if (helper.helper_available) {
+                helperBadge.textContent = "🔔 Helper: Built";
+                helperBadge.className = "badge badge-outline";
+            } else {
+                helperBadge.textContent = "🔔 Helper: Not Built";
+                helperBadge.className = "badge badge-secondary";
+            }
+        }
+
+        // Visible Threshold Warning Banner
+        const warnBanner = document.getElementById("m3-threshold-warning-banner");
+        const warnTitle = document.getElementById("m3-threshold-warning-title");
+        const warnDesc = document.getElementById("m3-threshold-warning-desc");
+        const deniedInline = document.getElementById("m3-notif-denied-note");
+        if (warnBanner) {
+            if (m3.threshold_warning_active) {
+                warnBanner.style.display = "flex";
+                if (liveLevel === "High Risk" || (m3.unacknowledged_high_risk_count || 0) > 0) {
+                    warnTitle.textContent = `High Risk Activity Warning (${liveLevel} · Score ${liveScore}/100)`;
+                } else {
+                    warnTitle.textContent = `Suspicious Activity Threshold Exceeded (${liveLevel} · Score ${liveScore}/100)`;
+                }
+                const unackedCount = m3.unacknowledged_alerts_count || 0;
+                const baseMsg = detail.reason || (m3.latest_unacknowledged_alert ? m3.latest_unacknowledged_alert.reason : "");
+                warnDesc.textContent =
+                    `${baseMsg} (${unackedCount} unacknowledged alert(s) in history; rule matches indicate suspicious-like behavior, not confirmed ransomware.)`;
+                if (deniedInline) {
+                    if (permDenied) {
+                        deniedInline.style.display = "block";
+                        deniedInline.textContent = "macOS notification permission denied — warning remains visible here on the dashboard.";
+                    } else {
+                        deniedInline.style.display = "none";
+                    }
+                }
+            } else {
+                warnBanner.style.display = "none";
+            }
+        }
+
+        // Standalone Permission Denied notice when threshold banner is hidden
+        const permBanner = document.getElementById("m3-notif-permission-banner");
+        if (permBanner) {
+            permBanner.style.display = (permDenied && !m3.threshold_warning_active) ? "block" : "none";
+        }
+
+        // Bulk File Activity Warning + Touch ID Card
+        const bulkCard = document.getElementById("m3-bulk-warning-card");
+        const bulk = m3.bulk_warning || {};
+        if (bulkCard) {
+            if (bulk.active && !bulk.acknowledged) {
+                bulkCard.style.display = "block";
+                activeBulkAlertId = bulk.alert_id || null;
+                const badgeEl = document.getElementById("m3-bulk-risk-badge");
+                if (badgeEl) {
+                    badgeEl.textContent = bulk.risk_level || "Normal";
+                    badgeEl.className = `badge ${bulk.risk_level === "High Risk" ? "badge-danger" : bulk.risk_level === "Suspicious" ? "badge-suspicious" : "badge-normal"}`;
+                }
+                const countEl = document.getElementById("m3-bulk-count");
+                const winEl = document.getElementById("m3-bulk-window");
+                const lvlEl = document.getElementById("m3-bulk-level");
+                const sumText = document.getElementById("m3-bulk-summary-text");
+                if (countEl) countEl.textContent = String(bulk.event_count || 0);
+                if (winEl) winEl.textContent = String(bulk.time_window_seconds || 10) + "s";
+                if (lvlEl) lvlEl.textContent = `${bulk.risk_level || "Normal"} (${bulk.risk_score || 0}/100)`;
+                if (sumText) {
+                    sumText.textContent = `Detected ${bulk.event_count} file ${bulk.burst_type || "burst"} event(s) within ${bulk.time_window_seconds}s (${bulk.risk_level}). Did you initiate this activity?`;
+                }
+            } else {
+                bulkCard.style.display = "none";
+            }
+        }
     }
 
     function updateRecentEventsTable(events) {
@@ -377,8 +513,8 @@
 
         if (events.length === 0) {
             const tr = createEl("tr", "empty-row");
-            const td = createEl("td", "text-center text-muted", "No filesystem events recorded yet.");
-            td.colSpan = 5;
+            const td = createEl("td", "text-center text-muted", "No filesystem events recorded matching filters.");
+            td.colSpan = 6;
             tr.appendChild(td);
             tbody.appendChild(tr);
             return;
@@ -391,9 +527,9 @@
             const tdTime = createEl("td", "font-mono small", formatTime(evt.timestamp));
             tr.appendChild(tdTime);
 
-            // Kind
+            // Kind (readable label)
             const tdKind = createEl("td");
-            const kindBadge = createEl("span", "badge-kind", evt.kind);
+            const kindBadge = createEl("span", "badge-kind", formatEventKind(evt.kind));
             tdKind.appendChild(kindBadge);
             tr.appendChild(tdKind);
 
@@ -417,6 +553,10 @@
             const tdLevel = createEl("td");
             tdLevel.appendChild(getLevelBadge(evt.level));
             tr.appendChild(tdLevel);
+
+            // Reason
+            const tdReason = createEl("td", "small text-muted", evt.reason || "—");
+            tr.appendChild(tdReason);
 
             tbody.appendChild(tr);
         });
@@ -449,6 +589,15 @@
 
             const reasonP = createEl("p", "alert-item-reason", alt.reason);
             item.appendChild(reasonP);
+
+            if (alt.level === "High Risk") {
+                const nSt = alt.notification_status || (alt.notification_sent ? "sent" : "pending");
+                let nLabel = "⏳ Mac Notification: Pending";
+                if (alt.notification_sent || nSt === "sent") nLabel = "🔔 Mac Notification: Delivered";
+                else if (nSt === "denied") nLabel = "🔕 Mac Notification: Denied in System Settings";
+                else if (nSt === "error" || nSt === "helper_not_built") nLabel = "⚠️ Mac Notification: " + (alt.notification_error || nSt);
+                item.appendChild(createEl("div", "text-muted small mt-1", nLabel));
+            }
 
             feed.appendChild(item);
         });
@@ -524,6 +673,8 @@
         const tbody = document.getElementById("events-table-body");
         if (!tbody) return;
 
+        const dateFrom = (document.getElementById("filter-date-from")?.value || "").trim();
+        const dateTo = (document.getElementById("filter-date-to")?.value || "").trim();
         const session = (document.getElementById("filter-session")?.value || "").trim();
         const kind = (document.getElementById("filter-kind")?.value || "").trim();
         const level = (document.getElementById("filter-level")?.value || "").trim();
@@ -533,6 +684,8 @@
             page: page,
             per_page: 20
         });
+        if (dateFrom) params.append("date_from", dateFrom);
+        if (dateTo) params.append("date_to", dateTo);
         if (session) params.append("session_id", session);
         if (kind) params.append("kind", kind);
         if (level) params.append("level", level);
@@ -545,7 +698,7 @@
                 tbody.textContent = "";
                 const tr = createEl("tr");
                 const td = createEl("td", "text-center text-muted", errData.error || "Failed to load events");
-                td.colSpan = 8;
+                td.colSpan = 9;
                 tr.appendChild(td);
                 tbody.appendChild(tr);
                 return;
@@ -553,6 +706,17 @@
 
             const data = await res.json();
             currentEventsPage = data.page;
+
+            // Update period summary metrics
+            const sum = data.summary || {};
+            const sTot = document.getElementById("ev-sum-total");
+            const sSus = document.getElementById("ev-sum-suspicious");
+            const sHigh = document.getElementById("ev-sum-high-risk");
+            const sAlt = document.getElementById("ev-sum-alerts");
+            if (sTot) sTot.textContent = String(sum.total_events || 0);
+            if (sSus) sSus.textContent = String(sum.suspicious_events || 0);
+            if (sHigh) sHigh.textContent = String(sum.high_risk_events || 0);
+            if (sAlt) sAlt.textContent = String(sum.alerts || 0);
 
             // Update badge & pagination indicators
             const badge = document.getElementById("events-count-badge");
@@ -571,7 +735,7 @@
             if (!data.events || data.events.length === 0) {
                 const tr = createEl("tr");
                 const td = createEl("td", "text-center text-muted", "No matching events found.");
-                td.colSpan = 8;
+                td.colSpan = 9;
                 tr.appendChild(td);
                 tbody.appendChild(tr);
                 return;
@@ -583,7 +747,7 @@
                 tr.appendChild(createEl("td", "font-mono small", formatDateTime(evt.timestamp)));
 
                 const tdKind = createEl("td");
-                tdKind.appendChild(createEl("span", "badge-kind", evt.kind));
+                tdKind.appendChild(createEl("span", "badge-kind", formatEventKind(evt.kind)));
                 tr.appendChild(tdKind);
 
                 const tdPath = createEl("td");
@@ -605,6 +769,8 @@
                 const tdLevel = createEl("td");
                 tdLevel.appendChild(getLevelBadge(evt.level));
                 tr.appendChild(tdLevel);
+
+                tr.appendChild(createEl("td", "small text-muted", evt.reason || "—"));
 
                 tbody.appendChild(tr);
             });
@@ -721,6 +887,9 @@
     }
 
     function setupAlertsPage() {
+        // Module 3 dedicated alerts_module3.js handles #m3-alerts-root cleanly
+        if (document.getElementById("m3-alerts-root")) return;
+
         const form = document.getElementById("alerts-filter-form");
         const resetBtn = document.getElementById("btn-reset-alert-filters");
         const prevBtn = document.getElementById("btn-prev-alert-page");
@@ -844,12 +1013,89 @@
         }
     }
 
+    function setupModule3DashboardControls() {
+        const pForm = document.getElementById("dash-period-filter-form");
+        const pReset = document.getElementById("btn-dash-reset-filter");
+        if (pForm) {
+            pForm.addEventListener("submit", function (e) {
+                e.preventDefault();
+                fetchDashboardData();
+            });
+        }
+        if (pReset) {
+            pReset.addEventListener("click", function () {
+                if (pForm) pForm.reset();
+                fetchDashboardData();
+            });
+        }
+
+        const btnTid = document.getElementById("btn-dash-touchid");
+        const btnManual = document.getElementById("btn-dash-manual-ack");
+        const tidResEl = document.getElementById("m3-dash-touchid-result");
+
+        if (btnTid) {
+            btnTid.addEventListener("click", async function () {
+                btnTid.disabled = true;
+                if (tidResEl) tidResEl.textContent = "Requesting Touch ID authentication…";
+                try {
+                    const res = await fetch("/api/touch-id/prompt", {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                            "X-CSRFToken": getCsrfToken()
+                        },
+                        body: JSON.stringify({
+                            alert_id: activeBulkAlertId,
+                            reason: "Acknowledge bulk file modification/deletion activity detected by RD-EWS"
+                        })
+                    });
+                    const d = await res.json();
+                    if (d.success) {
+                        if (tidResEl) tidResEl.textContent = "✓ Touch ID confirmed & recorded.";
+                        fetchDashboardData();
+                    } else {
+                        if (tidResEl) tidResEl.textContent = `Touch ID ${d.status || "unavailable"}: ${d.reason || "Did not succeed."}`;
+                    }
+                } catch (err) {
+                    if (tidResEl) tidResEl.textContent = "Touch ID request error: " + err.message;
+                } finally {
+                    btnTid.disabled = false;
+                }
+            });
+        }
+
+        if (btnManual) {
+            btnManual.addEventListener("click", async function () {
+                try {
+                    const res = await fetch("/api/bulk/acknowledge", {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                            "X-CSRFToken": getCsrfToken()
+                        },
+                        body: JSON.stringify({
+                            alert_id: activeBulkAlertId,
+                            detail: "User manually acknowledged bulk burst from dashboard"
+                        })
+                    });
+                    if (res.ok) {
+                        if (tidResEl) tidResEl.textContent = "✓ Manually acknowledged.";
+                        fetchDashboardData();
+                    }
+                } catch (err) {
+                    if (tidResEl) tidResEl.textContent = "Manual acknowledge error: " + err.message;
+                }
+            });
+        }
+    }
+
     // ----------------------------------------------------
     // INITIALIZATION
     // ----------------------------------------------------
     document.addEventListener("DOMContentLoaded", function () {
         // Setup page specific handlers
         setupMonitoringControls();
+        setupModule3DashboardControls();
         setupEventsPage();
         setupAlertsPage();
         setupSessionsPage();

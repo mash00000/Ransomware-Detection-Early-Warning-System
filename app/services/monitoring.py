@@ -54,6 +54,7 @@ class _RansomwareEventHandler(FileSystemEventHandler):
                  watched_parent: Optional[Path] = None):
         super().__init__()
         self.monitored_root = monitored_root
+        self._resolved_root = Path(monitored_root).resolve()
         self.event_q = event_q
         self.excluded_prefixes = excluded_path_prefixes or []
         self.target_type = target_type
@@ -65,6 +66,13 @@ class _RansomwareEventHandler(FileSystemEventHandler):
             return True
         for prefix in self.excluded_prefixes:
             if prefix and path_str.startswith(prefix):
+                return True
+        if self.target_type == "folder":
+            try:
+                resolved = Path(path_str).resolve()
+                if not resolved.is_relative_to(self._resolved_root):
+                    return True
+            except Exception:
                 return True
         return False
 

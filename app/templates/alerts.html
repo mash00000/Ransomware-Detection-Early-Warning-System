@@ -3,13 +3,50 @@
 {% block title %}Security Alerts — Ransomware Detection & Early Warning System{% endblock %}
 
 {% block content %}
+<div id="m3-alerts-root">
 <div class="page-header">
     <div class="header-titles">
-        <h1>Early Warning Security Alerts</h1>
-        <p class="subtitle">Threshold-triggered anomaly warnings indicating ransomware-like behavioral surges</p>
+        <h1>Alert History &amp; Acknowledgements</h1>
+        <p class="subtitle">Threshold-triggered early warnings — matches indicate suspicious-like behavior and do not prove ransomware infection.</p>
     </div>
     <div class="header-actions">
         <span id="alerts-count-badge" class="badge badge-secondary">Total Alerts: 0</span>
+        <span id="notification-status-badge" class="badge badge-secondary" title="Native macOS notification helper status">🔔 Checking…</span>
+        <button type="button" id="btn-test-mac-notif" class="btn btn-sm btn-outline">🔔 Test Notification</button>
+    </div>
+</div>
+
+<!-- Module 3: Dashboard Warning Banner -->
+<div id="m3-warning-banner" class="m3-warning-banner" style="display:none;" role="alert" aria-live="assertive">
+    <span class="m3-warning-icon">🚨</span>
+    <div style="flex:1;">
+        <div id="m3-warning-text" style="font-weight:700;">Unacknowledged High Risk alert detected.</div>
+        <div class="m3-warning-sub">Please review the reason below and verify whether you initiated this file activity using Touch ID or manual acknowledgement.</div>
+    </div>
+</div>
+
+<!-- Notification Permission Denied Notice -->
+<div id="m3-alerts-perm-denied" class="disclaimer-box" style="display:none;" role="status">
+    🔕 <strong>macOS Notification Permission Denied:</strong> Native alerts are blocked in System Settings → Notifications → RD-EWS Helper. Warnings remain visible in this dashboard.
+</div>
+
+<!-- Period Summary Cards -->
+<div class="summary-cards-grid mb-6">
+    <div class="metric-card metric-normal">
+        <div class="metric-value" id="al-sum-total-events">0</div>
+        <div class="metric-label">Total Events (Period)</div>
+    </div>
+    <div class="metric-card metric-suspicious">
+        <div class="metric-value" id="al-sum-suspicious-events">0</div>
+        <div class="metric-label">Suspicious Events</div>
+    </div>
+    <div class="metric-card metric-high-risk">
+        <div class="metric-value" id="al-sum-high-risk-events">0</div>
+        <div class="metric-label">High-Risk Events</div>
+    </div>
+    <div class="metric-card metric-suspicious">
+        <div class="metric-value" id="al-sum-alerts">0</div>
+        <div class="metric-label">Alerts (Period)</div>
     </div>
 </div>
 
@@ -18,15 +55,34 @@
     <div class="card-body">
         <form id="alerts-filter-form" class="filter-grid">
             <div class="form-group">
+                <label for="filter-alert-date-from">From Date</label>
+                <input type="date" id="filter-alert-date-from" class="form-control">
+            </div>
+            <div class="form-group">
+                <label for="filter-alert-date-to">To Date</label>
+                <input type="date" id="filter-alert-date-to" class="form-control">
+            </div>
+            <div class="form-group">
                 <label for="filter-alert-session">Session ID</label>
                 <input type="number" id="filter-alert-session" class="form-control" placeholder="All Sessions">
             </div>
             <div class="form-group">
-                <label for="filter-alert-level">Alert Level</label>
+                <label for="filter-alert-level">Risk Level</label>
                 <select id="filter-alert-level" class="form-control">
                     <option value="">All Alert Levels</option>
                     <option value="Suspicious">Suspicious</option>
                     <option value="High Risk">High Risk</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="filter-alert-ack">Acknowledgement Status</label>
+                <select id="filter-alert-ack" class="form-control">
+                    <option value="">All Statuses</option>
+                    <option value="false">Unacknowledged</option>
+                    <option value="true">Acknowledged</option>
+                    <option value="cancelled">Touch ID Cancelled</option>
+                    <option value="failed">Touch ID Failed</option>
+                    <option value="unavailable">Touch ID Unavailable</option>
                 </select>
             </div>
             <div class="form-actions-inline">
@@ -44,17 +100,19 @@
             <table class="table" id="full-alerts-table">
                 <thead>
                     <tr>
-                        <th style="width: 8%;">ID</th>
-                        <th style="width: 16%;">Timestamp (UTC)</th>
-                        <th style="width: 10%;">Session</th>
-                        <th style="width: 10%;">Score</th>
-                        <th style="width: 12%;">Level</th>
-                        <th style="width: 44%;">Detection Reason / Observed Telemetry</th>
+                        <th style="width: 5%;">ID</th>
+                        <th style="width: 13%;">Timestamp (UTC)</th>
+                        <th style="width: 18%;">Device / Agent</th>
+                        <th style="width: 7%;">Score</th>
+                        <th style="width: 9%;">Risk Level</th>
+                        <th style="width: 15%;">Acknowledgement Status</th>
+                        <th style="width: 23%;">Detection Reason</th>
+                        <th style="width: 10%;">Verify</th>
                     </tr>
                 </thead>
                 <tbody id="alerts-table-body">
                     <tr class="loading-row">
-                        <td colspan="6" class="text-center text-muted">Loading alerts...</td>
+                        <td colspan="8" class="text-center text-muted">Loading alerts…</td>
                     </tr>
                 </tbody>
             </table>
@@ -70,4 +128,57 @@
         </div>
     </div>
 </div>
+
+<!-- Pre-Operation Touch ID Verification Log (Bug 4) -->
+<div class="card mt-6" style="margin-top:24px;">
+    <div class="card-header flex-between">
+        <h3><span class="icon">🔐</span> Pre-Operation Touch ID Verification Log (RD-EWS Bulk Actions)</h3>
+        <span class="text-muted small">Applies to RD-EWS/simulator bulk actions; external apps are governed by post-detection warnings.</span>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th style="width: 18%;">Timestamp (UTC)</th>
+                        <th style="width: 16%;">Operation</th>
+                        <th style="width: 24%;">Target (Redacted)</th>
+                        <th style="width: 16%;">Result</th>
+                        <th style="width: 26%;">Details</th>
+                    </tr>
+                </thead>
+                <tbody id="preop-touchid-body">
+                    <tr>
+                        <td colspan="5" class="text-center text-muted">No pre-operation Touch ID checks recorded yet.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Module 3: Touch ID modal -->
+<div id="touchid-modal" class="m3-modal" style="display:none;" role="dialog" aria-modal="true" aria-label="Touch ID Authentication">
+    <div class="m3-modal-box">
+        <h3>🔐 Acknowledge Alert Activity</h3>
+        <p id="touchid-modal-desc">
+            Authenticate with Touch ID (or macOS device password) to acknowledge whether you initiated the detected file activity.
+        </p>
+        <div id="touchid-status" class="m3-touchid-status"></div>
+        <div class="m3-modal-actions">
+            <button id="btn-touchid-confirm" class="btn btn-primary">🔐 Authenticate with Touch ID</button>
+            <button id="btn-touchid-manual" class="btn btn-outline">✓ Acknowledge Manually</button>
+            <button id="btn-touchid-cancel" class="btn btn-outline" style="color:#888">Close</button>
+        </div>
+        <p class="m3-touchid-note">
+            Post-detection acknowledgement only: this prompt does not claim to block external applications.
+            macOS LocalAuthentication performs biometric matching; RD-EWS never receives or stores fingerprint data.
+        </p>
+    </div>
+</div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{{ url_for('static', filename='js/alerts_module3.js') }}"></script>
 {% endblock %}

@@ -3,7 +3,7 @@
 [![Python](https://img.shields.io/badge/Python-3.13-blue.svg)](https://www.python.org/)
 [![Flask](https://img.shields.io/badge/Flask-3.0.3-green.svg)](https://flask.palletsprojects.com/)
 [![Watchdog](https://img.shields.io/badge/Watchdog-5.0.3-orange.svg)](https://github.com/gorakhargosh/watchdog)
-[![Tests](https://img.shields.io/badge/Tests-101%20Passed-brightgreen.svg)]()
+[![Tests](https://img.shields.io/badge/Tests-117%20Passed-brightgreen.svg)]()
 [![Platform](https://img.shields.io/badge/Platform-macOS%20%7C%20Apple%20Silicon%20(M1%2FM2%2FM3)-black.svg)]()
 
 > A behavioral filesystem monitoring prototype and explainable intrusion detection system built as an academic software engineering university project.
@@ -146,15 +146,29 @@ source .venv/bin/activate
 python -m pip install -r requirements.txt
 ```
 
-### 2. Run Automated Test Suite (101 Tests)
-Execute all unit, integration, multi-window, and simulation tests:
+### 2. Run Automated Test Suite (117 Tests)
+Execute all Module 1, Module 2, and Module 3 tests:
 ```bash
 pytest tests/ -v
 ```
 
-### 3. Start the Local Server
+### 3. Build & Run the Native macOS Helper (Apple Silicon arm64)
 ```bash
+cd /Users/mashrafe/Desktop/try/ransomware-warning-system/helpers
+./build.sh
+open /Users/mashrafe/Desktop/try/ransomware-warning-system/helpers/RDEWSHelper.app
+```
+
+### 4. Apply Module 3 DB Migration & Start the Local Server
+```bash
+cd /Users/mashrafe/Desktop/try/ransomware-warning-system
+source .venv/bin/activate
+python scripts/migrate_module3.py
 python run.py
+```
+On first run, `run.py` generates a random local password (storing only its salted hash in `instance/.auth_config.json`) and prints the username/password once in your terminal. You can also set `RD_ADMIN_PASSWORD` in `.env` or run:
+```bash
+python scripts/reset_password.py
 ```
 Open your browser and navigate to:
 ```
@@ -260,9 +274,55 @@ sqlite3 instance/ransomware_warning.db \
 
 ---
 
-## 11. Limitations & Boundaries
+## 11. Module 3: Warning, Dashboard, macOS Helper & Security Reports
 
-1. **Benign Bulk Activity:** Legitimate batch operations (e.g., `git checkout`, npm/pip installs, build tools) can trigger burst thresholds and produce false positives.
-2. **Ultra-Slow Attacks:** Ransomware throttling operations beyond 30 minutes (e.g., 1 file per day) evades sliding-window detection and requires long-term heuristic baselines.
-3. **No Automatic Remediation:** This system is an early-warning intrusion detector; it does not encrypt, quarantine, delete, restore, or block files by design.
-4. **Local Execution Scope:** A cloud-hosted web server (e.g. AWS or Render) cannot monitor local MacBook disks without an installed local agent daemon. See [`docs/architecture.md`](docs/architecture.md) for production multi-tenant cloud architectures.
+### What Module 3 Added
+1. **Enhanced Web Dashboard & Authentication:**
+   - Salted password login (`/login`, `/logout`) with auto-generated first-run credentials (`instance/.auth_config.json`, `0600`) and CSRF protection across state-changing endpoints.
+   - Period summary cards (**Total Events**, **Suspicious Events**, **High-Risk Events**, **Alerts**) and filters for **date range**, **event type**, **risk level**, and **acknowledgement status** on Dashboard, `/events`, and `/alerts`.
+   - Configurable local path redaction (`REDACT_PATHS=true`) so full usernames/local filesystem roots are masked in dashboards, APIs, and exports.
+2. **Visible Warnings & Native macOS Notifications:**
+   - Persistent dashboard threshold warning banner whenever Module 2 output exceeds configured risk ceilings (`>= 30`).
+   - Native macOS desktop notifications delivered via `helpers/RDEWSHelper.app` (`UNUserNotificationCenter`) **only** for `High Risk` alerts, with alert-ID deduplication (`notification_sent` / `notification_status`) and clear UI banners if macOS notification permission is denied.
+   - Idempotent alert persistence keyed by `source_event_id` (`uq_alert_source_event_id`).
+3. **Bulk Activity Warnings & Apple LocalAuthentication (Touch ID):**
+   - Monitor-generated bulk-activity Touch ID prompts activate **only when monitoring is actively running** and are strictly scoped to the active session's selected target.
+   - Pre-operation Touch ID verification is required **before** `scripts/simulate_activity.py` executes bulk rename/delete operations (`suspicious`, `high_risk`, `all`, `cleanup`), and only after verifying monitoring is active and the target path matches the monitored target.
+   - Acknowledgement outcomes (`acknowledged`, `cancelled`, `failed`, `unavailable`) and UTC timestamps are recorded in alert history and the Pre-Operation Touch ID Verification Log.
+   - Biometric matching is handled exclusively by macOS `LAContext`; RD-EWS never collects, stores, or transmits fingerprint images or raw biometric data.
+4. **Downloadable PDF & CSV Security Reports (`/report`):**
+   - Pure-Python PDF 1.4 binary (`/api/report/pdf`) and CSV export (`/api/report/csv` with formula-injection protection) for a validated date range.
+   - Includes event/alert summaries, alert history, Module 2 detection reasons, **configured Module 2 thresholds**, practical user recommendations, redacted paths, zero file contents, and explicit disclaimer that rule matches do **not** prove ransomware infection.
+
+---
+
+## 12. Required macOS Permissions
+
+1. **Files & Folders / Full Disk Access (Module 1/2 Watchdog):**
+   - `System Settings -> Privacy & Security -> Files and Folders` (or `Full Disk Access`) for your **Terminal** / **Python** runtime if observing protected folders such as `~/Documents` or `~/Desktop`.
+2. **Notifications (`RDEWSHelper.app`):**
+   - `System Settings -> Notifications -> RD-EWS Helper` -> Enable **Allow Notifications**. If denied, desktop banners are suppressed by macOS and RD-EWS keeps all warnings visible in the web dashboard alongside an explicit permission-denied status notice.
+3. **Touch ID (`LocalAuthentication`):**
+   - Managed natively by macOS when Touch ID is enrolled on Apple Silicon Macs (or macOS password fallback via `deviceOwnerAuthentication`).
+
+---
+
+## 13. Deploying the Web Dashboard (Cloud vs. Local Monitoring)
+
+The Flask web dashboard can be deployed to a cloud/remote host (e.g., behind Gunicorn + HTTPS reverse proxy + PostgreSQL, with `SECRET_KEY`, `RD_ADMIN_PASSWORD_HASH`, `RD_AUTH_ENABLED=true`, and `REDACT_PATHS=true` set via environment variables):
+
+```bash
+gunicorn -w 2 -b 0.0.0.0:8000 "app:create_app()"
+```
+
+> **CRITICAL ARCHITECTURE NOTE:** A cloud-hosted Flask dashboard **cannot** monitor local MacBook folders, send local Mac desktop notifications, or prompt Touch ID on a user's Mac. Cloud servers run on remote isolated machines without access to local macOS `FSEvents`, `UNUserNotificationCenter`, or `LAContext`. Local folder monitoring, notifications, and Touch ID **must** execute locally on the MacBook (`run.py` + `helpers/RDEWSHelper.app`).
+
+---
+
+## 14. Limitations & Boundaries
+
+1. **Pre-Operation Blocking Scope (Important macOS Limitation):** Pre-operation Touch ID verification applies **only to RD-EWS-initiated bulk operations** (such as simulator bulk scenarios/cleanup). Standard user-space `Watchdog`/`FSEvents` observers receive file events *after* changes occur and **cannot** prevent or intercept Finder or unrelated third-party applications from modifying or deleting files. Blocking arbitrary unrelated external processes pre-operation on macOS would require an Apple **Endpoint Security (`EndpointSecurity.framework`) System Extension** (`ES_EVENT_TYPE_AUTH_*`), Apple-approved `com.apple.developer.endpoint-security.client` entitlements, Developer ID code signing, and System Extension approval—which is outside this educational prototype's scope.
+2. **Post-Detection Touch ID Acknowledgement:** Post-detection Touch ID prompts confirm user awareness after suspicious bursts are observed; they do not retroactively undo or quarantine modified files.
+3. **Benign Bulk Activity:** Legitimate batch operations (e.g., `git checkout`, npm/pip installs, build tools) can trigger burst thresholds and produce false positives.
+4. **Ultra-Slow Attacks:** Ransomware throttling operations beyond 30 minutes (e.g., 1 file per day) evades sliding-window detection and requires long-term heuristic baselines.
+5. **No Automatic Remediation:** This system is an early-warning intrusion detector; it does not encrypt, quarantine, delete, restore, or block user files by design.

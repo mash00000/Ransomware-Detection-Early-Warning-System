@@ -6,12 +6,13 @@ from config import TestConfig
 
 @pytest.fixture(scope="function")
 def app():
-    app = create_app(TestConfig)
-    with app.app_context():
-        _db.create_all()
-        yield app
-        _db.session.remove()
-        _db.drop_all()
+    with tempfile.TemporaryDirectory(dir="/tmp") as inst_dir:
+        app = create_app(TestConfig, instance_path=inst_dir)
+        with app.app_context():
+            _db.create_all()
+            yield app
+            _db.session.remove()
+            _db.drop_all()
 
 @pytest.fixture
 def client(app):

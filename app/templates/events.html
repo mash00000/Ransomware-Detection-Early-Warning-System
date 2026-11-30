@@ -6,10 +6,30 @@
 <div class="page-header">
     <div class="header-titles">
         <h1>Filesystem Events Log</h1>
-        <p class="subtitle">Complete audit trail of all monitored file operations and calculated risk scores</p>
+        <p class="subtitle">Audit trail of observed file activity, safely redacted paths, risk scores, and available detection reasons</p>
     </div>
     <div class="header-actions">
         <span id="events-count-badge" class="badge badge-secondary">Total Events: 0</span>
+    </div>
+</div>
+
+<!-- Period Summary Cards -->
+<div class="summary-cards-grid mb-6">
+    <div class="metric-card metric-normal">
+        <div class="metric-value" id="ev-sum-total">0</div>
+        <div class="metric-label">Total Events (Period)</div>
+    </div>
+    <div class="metric-card metric-suspicious">
+        <div class="metric-value" id="ev-sum-suspicious">0</div>
+        <div class="metric-label">Suspicious Events</div>
+    </div>
+    <div class="metric-card metric-high-risk">
+        <div class="metric-value" id="ev-sum-high-risk">0</div>
+        <div class="metric-label">High-Risk Events</div>
+    </div>
+    <div class="metric-card metric-suspicious">
+        <div class="metric-value" id="ev-sum-alerts">0</div>
+        <div class="metric-label">Alerts (Period)</div>
     </div>
 </div>
 
@@ -18,31 +38,39 @@
     <div class="card-body">
         <form id="events-filter-form" class="filter-grid">
             <div class="form-group">
+                <label for="filter-date-from">From Date</label>
+                <input type="date" id="filter-date-from" class="form-control">
+            </div>
+            <div class="form-group">
+                <label for="filter-date-to">To Date</label>
+                <input type="date" id="filter-date-to" class="form-control">
+            </div>
+            <div class="form-group">
                 <label for="filter-session">Session ID</label>
                 <input type="number" id="filter-session" class="form-control" placeholder="All Sessions">
             </div>
             <div class="form-group">
-                <label for="filter-kind">Event Kind</label>
+                <label for="filter-kind">Event Type</label>
                 <select id="filter-kind" class="form-control">
-                    <option value="">All Kinds</option>
+                    <option value="">All Event Types</option>
                     <option value="created">Created</option>
                     <option value="modified">Modified</option>
                     <option value="deleted">Deleted</option>
-                    <option value="moved">Moved / Renamed</option>
+                    <option value="moved">Renamed / Moved</option>
                 </select>
             </div>
             <div class="form-group">
                 <label for="filter-level">Risk Level</label>
                 <select id="filter-level" class="form-control">
-                    <option value="">All Levels</option>
+                    <option value="">All Risk Levels</option>
                     <option value="Normal">Normal</option>
                     <option value="Suspicious">Suspicious</option>
                     <option value="High Risk">High Risk</option>
                 </select>
             </div>
             <div class="form-group">
-                <label for="filter-path">Path Search</label>
-                <input type="text" id="filter-path" class="form-control" placeholder="Search filename or path...">
+                <label for="filter-path">Filename / Path Search</label>
+                <input type="text" id="filter-path" class="form-control" placeholder="Search filename...">
             </div>
             <div class="form-actions-inline">
                 <button type="submit" class="btn btn-primary">Filter</button>
@@ -59,19 +87,20 @@
             <table class="table" id="full-events-table">
                 <thead>
                     <tr>
-                        <th style="width: 8%;">ID</th>
+                        <th style="width: 6%;">ID</th>
                         <th style="width: 14%;">Timestamp (UTC)</th>
-                        <th style="width: 10%;">Kind</th>
-                        <th style="width: 32%;">Path</th>
-                        <th style="width: 18%;">Destination</th>
-                        <th style="width: 8%;">Session</th>
-                        <th style="width: 8%;">Score</th>
-                        <th style="width: 10%;">Level</th>
+                        <th style="width: 10%;">Event Type</th>
+                        <th style="width: 24%;">File Path (Redacted)</th>
+                        <th style="width: 14%;">Destination</th>
+                        <th style="width: 7%;">Session</th>
+                        <th style="width: 7%;">Score</th>
+                        <th style="width: 9%;">Risk Level</th>
+                        <th style="width: 19%;">Detection Reason</th>
                     </tr>
                 </thead>
                 <tbody id="events-table-body">
                     <tr class="loading-row">
-                        <td colspan="8" class="text-center text-muted">Loading events...</td>
+                        <td colspan="9" class="text-center text-muted">Loading events...</td>
                     </tr>
                 </tbody>
             </table>
